@@ -1,11 +1,12 @@
-# Báo cáo kiểm thử MCMS v2.0
-
-Đã thực hiện trong môi trường tạo mã nguồn:
-- Node.js build thành công khi không có cấu hình (hiển thị yêu cầu thiết lập) và có cấu hình công khai giả.
-- Kiểm tra cú pháp JavaScript đã build bằng `node --check`.
-- `npm test`: kiểm tra build, nhúng config, từ chối secret/service_role và URL không hợp lệ.
-- Chromium/Playwright: nạp nội dung HTML trực tiếp với fetch và sessionStorage mô phỏng (môi trường chặn URL điều hướng); kiểm tra luồng đăng ký công khai, đăng nhập admin, thêm thành viên qua RPC giả, rollback khi xung đột, mở các phân hệ, tải Excel, giao diện rộng 390 px, đăng nhập leader và ẩn phân hệ cấm, không phát sinh lỗi JavaScript trong kịch bản.
-
-**Chưa thực hiện:** chạy SQL trên PostgreSQL/Supabase thật, kiểm thử RLS/SECURITY DEFINER trực tiếp, kiểm thử API Auth thực tế, triển khai Vercel thật, tải đồng thời, pentest, kiểm thử trên iPhone/iPad vật lý. Không có thông tin truy cập project của người dùng. Các kiểm thử mock không chứng minh DB bảo mật hoặc kết nối thành công. Chạy `supabase/03-KIEM-TRA.sql` và nghiệm thu theo hướng dẫn trước khi dùng dữ liệu thật.
-
-Giới hạn: hai bảng JSONB + roles; ảnh nội tuyến; max 8 MB; cập nhật bằng tải lại; chưa triển khai Storage riêng, phân quyền chi tiết, PWA, CAPTCHA, QR điểm danh, sao lưu định kỳ, khóa sổ. Bản v2 có hai vai trò quản lý và một chế độ khách, không phải 44 bảng quan hệ như đặc tả mở rộng.
+# Kiểm thử MCMS 3.0
+## Đã thực hiện
+- Node build: thiếu cấu hình local, build cấu hình công khai, từ chối secret/URL sai (3 tests pass).
+- JavaScript syntax: bundle ứng dụng, QR library, service worker.
+- Chromium với API mô phỏng: đăng ký công khai, Admin đăng nhập, thêm thành viên, xung đột rollback, render các module, xuất Excel, viewport 390px, leader view, không JS exception.
+- Chromium với API mô phỏng v3: cấp QR và tạo SVG, xem kho báo cáo/xuất Excel, chọn quý, công cụ SQL scope, manager giao nhiệm vụ, member đăng ký mượn, xác nhận QR, viewport 390px, không JS exception.
+- OpenCV giải mã SVG QR sau khi render PNG: đọc được token thử nghiệm chính xác.
+- Hạn chế môi trường: Chromium chặn truy cập localhost, nên test bằng set_content với JS fetch/sessionStorage mô phỏng. Không xác nhận PWA install, service worker hoặc Realtime kết nối thật.
+## Chưa thực hiện (bắt buộc trước vận hành)
+- Chạy migration trên PostgreSQL/Supabase thật, RLS/RPC chống truy cập ngoài phạm vi, QR token hết hạn/sai tài khoản/trùng/quá số lượng, concurrent writes, Cron, Realtime, cài PWA thực tế.
+- Kiểm thử iPhone/iPad thật, Web Notification với permission thật, kiểm thử xâm nhập và dung lượng tải lớn.
+- Chưa triển khai trên Vercel của người dùng. Không có truy cập vào tài khoản Supabase/Vercel.

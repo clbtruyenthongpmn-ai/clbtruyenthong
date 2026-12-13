@@ -1,1 +1,13 @@
-{"name":"mcms-my-ngai","version":"2.0.0","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test tests/*.test.mjs"},"engines":{"node":">=20"}}
+{
+  "name": "mcms-my-ngai",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
