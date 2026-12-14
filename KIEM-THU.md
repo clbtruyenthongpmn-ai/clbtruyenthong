@@ -1,37 +1,26 @@
-# Kết quả kiểm thử MCMS v7.0
+# KẾT QUẢ KIỂM THỬ MCMS VIP PRO v8.0
 
-Môi trường cục bộ: Node.js 22.16.0, Chromium headless, Playwright; Supabase/Auth/REST mô phỏng, không dùng tài khoản hay dữ liệu CLB thật.
+## Kiểm thử cục bộ đã thực hiện
 
-## Tự động
+- Node.js `npm test`: 33/33 PASS, gồm 28 kiểm thử kế thừa và 5 kiểm thử mới về số liệu báo cáo, template OOXML, giới hạn kỳ báo cáo, cấu trúc SQL và tích hợp mã nguồn.
+- Build với cấu hình Supabase giả lập: PASS. Kiểm tra cú pháp JavaScript toàn bộ inline script: PASS.
+- Chromium headless/Playwright với API giả lập: 9 luồng PASS: đăng nhập/dashboard; gửi chat/ghim; gửi và tải đúng nội dung TXT; chặn tệp quá 512 KiB ở client; tìm kiếm; danh mục Drive; nghiệm thu nhiệm vụ; xuất DOCX qua trình duyệt và kiểm tra XML nội dung; giao diện sáng/tối.
+- Do môi trường chặn điều hướng localhost/domain thử, kiểm thử trình duyệt dùng set_content và nạp module báo cáo đã build qua data URL. Chưa kiểm thử điều hướng/nạp module qua Vercel thật. Không dùng dữ liệu, tài khoản hoặc API production.
+- Mẫu Word được tạo từ OOXML gốc, dữ liệu kiểm thử theo mẫu, có kiểm tra placeholder đã thay và render thử. Các số liệu của mẫu không phải kết quả lấy trực tiếp từ Supabase.
 
-- `npm test`: 28/28 PASS (gồm 24 kiểm thử kế thừa, 4 kiểm thử mới về lịch 24h, xác thực URL Drive, cấu trúc/guard SQL v7 và ưu tiên Dashboard/chat văn bản).
-- `node --check src/v7.js`: PASS.
-- Build với URL và publishable key thử nghiệm: PASS (chế độ online configured, không có secret nhúng HTML). Build không có cấu hình: PASS trong bộ test.
-- SQL: đã kiểm tra tĩnh transaction, preflight, quyền, điều kiện scope; chưa chạy trên PostgreSQL thực tế.
+## Chưa nghiệm thu
 
-## Chromium với API mô phỏng — 14/14 nhóm luồng đạt
+- SQL migration 14/15 trên PostgreSQL/Supabase thật, RLS/RPC giữa nhiều tài khoản, kiểm tra dung lượng server/concurrency, gửi/tải PDF/DOCX thật qua database, xử lý thu hồi.
+- Web Push chat/nhắc việc trên thiết bị thật, VAPID, Cron, session/MFA, QR webcam và camera di động, quyền Google Drive thật.
+- Kiểm thử tích hợp Vercel production, hiệu năng, mức sử dụng quota database, giới hạn dịch vụ miễn phí. Nhánh jsQR fallback cần npm install.
+- Chưa kiểm thử riêng từng luồng mới về cảnh báo trùng lịch, lịch cá nhân, chỉnh tùy chọn Dashboard và viewport mobile trong v8. Các nút và mã triển khai có trong sản phẩm, cần nghiệm thu thực tế. Không cam kết mọi chức năng cũ đã được kiểm thử lại end-to-end trên v8.
 
-1. Login và tải workspace.
-2. Dashboard ưu tiên công việc, lịch, chat; kinh phí ở cuối.
-3. Khôi phục phiên đã lưu mà không gửi yêu cầu đăng nhập mật khẩu mới.
-4. Lịch ngày/tuần/tháng.
-5. Nhập giờ 24h và xác định buổi.
-6. Giao nhiệm vụ độc lập cho hai người, không cần lịch.
-7. Chat văn bản, trả lời, thu hồi, escape HTML, không có file input.
-8. Định tuyến chat riêng đúng người nhận trong request mô phỏng.
-9. Lưu và mở link thư mục Drive, không gửi file.
-10. Gửi mã QR cá nhân vào API điểm danh tại bàn mô phỏng.
-11. Camera và decoder mô phỏng quét liên tục, dừng stream.
-12. Danh sách phiên và yêu cầu thu hồi phiên qua UI mô phỏng.
-13. Dashboard ở viewport 390px không tràn chiều ngang.
-14. Hết 18 giờ đăng xuất, xóa workspace/chat cache.
+## Chạy lại
 
-## Chưa nghiệm thu / không tuyên bố đã kiểm thử
+`npm test`
 
-- SQL migration, RLS/RPC và chống truy cập chat riêng giữa ba tài khoản trên PostgreSQL/Supabase thật.
-- Quyền giao việc của từng vai trò, điểm danh QR hết hạn/dùng một lần, xuất Excel và thu hồi phiên ở Supabase thật.
-- Camera thật trên webcam, Android/iPhone, nhánh jsQR fallback: môi trường cục bộ không cài sẵn dependency; Vercel cần cài `jsqr` theo package.json/lockfile trước khi build.
-- Web Push, MFA, Google Drive quyền thực tế (chưa nhận link Drive). Web Push riêng cho chat, đồng bộ Google Calendar hai chiều và kho tệp nội bộ không được triển khai.
-- Lịch sử chat/Drive/phiên lưu trong bảng riêng chưa có trong JSON backup. Dữ liệu chat dạng văn bản vẫn tiêu thụ quota database; cần theo dõi dung lượng, không tự động xóa.
+`SUPABASE_URL=https://mcms-test.supabase.co SUPABASE_PUBLISHABLE_KEY=sb_publishable_test npm run build` (Linux/macOS hoặc thiết lập biến môi trường tương đương trên Windows)
 
-Ảnh preview là dữ liệu mô phỏng, không phải dữ liệu CLB thật. Kiểm thử mô phỏng không thay thế nghiệm thu production.
+`python tests/v8_mock.py` (cần Playwright Python và Chromium; CHROMIUM_PATH tùy hệ thống)
+
+Ảnh preview lấy từ dữ liệu giả lập. Xem HUONG-DAN-NANG-CAP.md để nghiệm thu và rollback.

@@ -1,7 +1,7 @@
-# MCMS VIP PRO v7.0 — DIGITAL WORKSPACE
+# MCMS VIP PRO v8.0 — SMART OPERATIONS
 
-Nâng cấp từ MCMS v6.0: Dashboard ưu tiên nhiệm vụ/lịch/chat, kinh phí cuối; lịch 24 giờ Ngày/Tuần/Tháng; giao việc nhiều người không bắt buộc lịch; chat văn bản trả lời/thu hồi, đọc và presence; liên kết Google Drive (không lưu tệp); quét QR cá nhân tại bàn; quản lý phiên MCMS 18 giờ. Giữ báo cáo thường, không có báo cáo AI.
+Bản nâng cấp trên v7.0, giữ Supabase, Vercel, tài khoản và dữ liệu cũ. Bổ sung gửi PDF/DOCX/TXT nhỏ trong chat, tìm kiếm và ghim cá nhân, thông báo Web Push cho chat, nghiệm thu nhiệm vụ, thống kê chất lượng, cảnh báo trùng lịch, lịch cá nhân, danh mục liên kết Drive, tùy chỉnh Dashboard và giao diện sáng/tối theo thiết bị, xuất báo cáo DOCX theo mẫu CLB (không dùng AI).
 
-Triển khai theo `HUONG-DAN-NANG-CAP.md`. Supabase chạy SQL 12 rồi SQL 13; Vercel `npm install` → `npm run build`, output `dist`. Không có biến môi trường mới. Không commit secret. `npm test` chạy kiểm thử tự động; `tests/v7_mock.py` là kiểm thử trình duyệt hiện hành với API mô phỏng. Các script mock v5/v6 được lưu để tham chiếu lịch sử, không phải test v7.
+Thực hiện `HUONG-DAN-NANG-CAP.md` theo thứ tự: sao lưu → SQL 14 → SQL 15 → cập nhật mã nguồn → deploy → nghiệm thu. Không thêm API key, không đổi VAPID. Không đưa `.env`, secret, dữ liệu sao lưu hay `dist/` lên GitHub.
 
-Không chạy migration trên Production trước khi sao lưu và nghiệm thu. Xem `KIEM-THU.md` về giới hạn.
+Kiểm thử: `npm test`; build `npm install && npm run build`. `tests/v8_mock.py` dùng Chromium/Playwright với API giả lập và module báo cáo nạp từ mã nguồn đã build. Xem `KIEM-THU.md` về phạm vi, giới hạn và những việc chưa nghiệm thu.

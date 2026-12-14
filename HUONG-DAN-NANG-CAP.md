@@ -1,72 +1,68 @@
-# MCMS VIP PRO v7.0 — DIGITAL WORKSPACE
+# HƯỚNG DẪN NÂNG CẤP MCMS VIP PRO v7.0 → v8.0
 
-Bản nâng cấp dành cho hệ thống MCMS v6.0 đang chạy trên Supabase và Vercel. Không tạo project mới, không cần mua dịch vụ AI hoặc lưu trữ mới.
+## 1. Chuẩn bị
 
-## 1. Sao lưu trước khi nâng cấp
+- Bản này nâng cấp từ v7.0 đã hoạt động. Giữ nguyên Project Supabase và Vercel đang dùng, không tạo lại project.
+- Tạm dừng nhập liệu. Admin tải bản sao JSON trong Hệ thống → Sao lưu & phục hồi. Sao lưu database riêng (bao gồm các bảng chat, lịch sử, quyền phiên; JSON nghiệp vụ không chứa toàn bộ). Lưu commit GitHub v7.0 và Deployment đang hoạt động. Nên dùng project thử nghiệm/staging với dữ liệu giả trước khi chạy Production.
+- Ghi nhận số thành viên, lịch, nhiệm vụ, tồn quỹ trước nâng cấp để đối chiếu. Không tự ý xóa bảng cũ.
 
-1. Đăng nhập Admin → Hệ thống → Sao lưu & phục hồi. Tải bản sao JSON, và bản sao kèm ảnh nếu đang sử dụng chức năng này.
-2. Sao lưu PostgreSQL/Supabase riêng, gồm các bảng chat, Auth/quyền, thông báo, bản sao kinh phí, Storage nếu có. JSON nghiệp vụ không chứa đầy đủ lịch sử chat và các bảng riêng. Không khôi phục bản demo lên dữ liệu thật.
-3. Giữ lại commit/ZIP v6.0 và biến môi trường Vercel hiện tại. Không công khai secret. Tạm dừng nhập dữ liệu và thử migration trên project staging trước.
+## 2. Supabase
 
-## 2. Nâng cấp Supabase
+1. Mở https://supabase.com/dashboard → Project MCMS → SQL Editor → New query.
+2. Mở `supabase/14-UPGRADE-v8.sql` bằng trình soạn văn bản; sao chép toàn bộ, kể cả `begin;` và `commit;`, dán vào SQL Editor rồi Run. Migration có preflight v7, thêm bảng/hàm/trigger, không xóa dữ liệu v7. Nếu báo lỗi, dừng; chụp nguyên thông báo, không chạy tiếp SQL 15 hoặc deploy v8.
+3. Tạo truy vấn mới, dán toàn bộ `supabase/15-KIEM-TRA-v8.sql` rồi Run. Tất cả 10 cột kết quả phải là `true`: four_tables_rls, document_direct_blocked, guest_documents_blocked, document_rpc_granted, chat_rpc_granted, review_rpc_granted, push_server_only, recall_trigger_exists, push_reset_trigger_exists, resource_catalog_exists. Đây chỉ là kiểm tra cấu trúc/quyền thực thi, không thay thế nghiệm thu hành vi.
+4. Không chạy lại SQL 07–13 nếu đã nâng cấp v7.0 thành công. Nếu đang ở v6, hoàn tất 12 và 13 trước.
 
-Mở đúng project hiện tại → SQL Editor → New query.
+## 3. GitHub
 
-- Mở toàn bộ `supabase/12-UPGRADE-v7.sql`, sao chép vào SQL Editor, nhấn Run. File bắt đầu `begin;` và kết thúc `commit;`. Chỉ chạy toàn bộ file, không chạy từng đoạn. Migration bổ sung trường cho bảng chat v6, năm bảng riêng và RPC; giữ lại bảng nghiệp vụ, sổ kinh phí, lịch, tài khoản, quyền và dữ liệu chat cũ. Mỗi phiên vẫn phải qua kiểm tra tuổi phiên 18 giờ và MFA từ v6. Nếu có lỗi, đọc lỗi đầy đủ; không chạy các SQL cũ để sửa thử.
-- Chạy `supabase/13-KIEM-TRA-v7.sql`. Tất cả 12 cột kết quả phải là `true`: truy vấn này dùng phép phủ định cho các quyền cần bị cấm. Kiểm tra thêm các luồng thực tế ở mục 5. Kết quả `true` chỉ xác nhận cấu trúc/quyền khai báo, không chứng minh mọi luồng bảo mật.
-- Không chạy lại SQL 07–11 nếu v6.0 đang hoạt động. Nếu v6.0 chưa được triển khai, phải hoàn tất đúng các migration cũ trước; preflight của 12 sẽ kiểm tra các thành phần thiết yếu.
+Mở https://github.com/clbtruyenthongpmn-ai/clbtruyenthong, giải nén gói v8.0 vào một thư mục. Đảm bảo thư mục `api`, `lib`, `branding`, `public`, `src`, `supabase`, `templates`, `scripts`, `tests` và file `build.mjs`, `package.json`, `package-lock.json`, `vercel.json` nằm trực tiếp ở root repository (không thêm một tầng thư mục MCMS-v8). Upload/replace bằng Add file → Upload files hoặc dùng Git/GitHub Desktop. Nếu GitHub web không cho tải cả thư mục, dùng GitHub Desktop để chép vào thư mục repository, kiểm tra Changes, Commit to nhánh thử nghiệm và Push origin. Không xóa các tệp cấu hình riêng đang dùng. Không tải `dist/`, `node_modules/`, `.env` hoặc bản sao dữ liệu cá nhân. Giữ khóa bí mật tại Vercel. Bản v8 đã vô hiệu AI theo v6.
 
-## 3. Cập nhật GitHub/Vercel
+Các tệp cần đặc biệt chú ý: `src/v8.js`, `src/v7.js`, `src/report-logic.js`, `src/report-template.js`, `src/index.template.html`, `build.mjs`, `api/push.js`, `public/sw.js`, `templates/MAU-BAO-CAO-MCMS.docx`. Mẫu DOCX thực sự được xuất từ `src/report-template.js` (các phần OOXML chuyển đổi từ mẫu gốc); nếu đổi mẫu Word về sau cần tạo lại module tương ứng, không chỉ thay tệp DOCX trong thư mục templates.
 
-1. Giải nén `MCMS-VIP-PRO-v7.0-Vercel.zip`, tải nội dung bên trong vào thư mục gốc repository (không lồng thêm một thư mục v7). Cập nhật đủ `src/`, `api/`, `lib/`, `public/`, `branding/`, `scripts/`, `supabase/`, `build.mjs`, `package.json`, `package-lock.json`, `vercel.json`. Giữ lại `.git` của repo. Không đưa `.env` chứa khóa lên GitHub.
-2. Commit changes. Trên Vercel giữ Framework Other, Root Directory `./`, Build Command `npm run build`, Output Directory `dist`, Install Command `npm install` (hoặc cài dependency theo lockfile). Không dùng `node build.mjs` thay cho bước cài dependency. `jsqr` phiên bản 1.4.0 là dependency kế thừa v6 cho trình duyệt không có BarcodeDetector.
-3. Giữ nguyên `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`; giữ `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET` nếu đã bật Web Push. Không cần OpenAI/Groq API Key, không cần Google API Key hoặc OAuth để dùng liên kết Drive.
-4. Kiểm tra Deployment Ready, Build Logs có `mcms-my-ngai@7.0.0`, `Built dist/index.html; mode: online configured`. Mở Production, tải lại Ctrl+F5. PWA có cache phiên bản v7; nếu thấy UI cũ, đóng mọi cửa sổ MCMS rồi mở lại. Phiên v6 đang hợp lệ có thể tiếp tục; khi hết 18 giờ, đăng nhập lại.
+## 4. Vercel
 
-## 4. Sử dụng tính năng mới
+Mở https://vercel.com/dashboard → Project MCMS → Settings. Giữ Framework Preset Other, Root Directory `./`, Install Command `npm install`, Build Command `npm run build`, Output Directory `dist`. Environment Variables: giữ nguyên SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY (server-only), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET. Không thêm khóa OpenAI/Groq/Google. Nếu chưa cấu hình Web Push, chức năng chat trong app vẫn hoạt động nhưng push ngoài app cần bộ VAPID hợp lệ. Không đổi cặp VAPID đã dùng.
 
-### Dashboard
+Khi commit được push, Vercel tự tạo Deployment. Kiểm tra Build Logs: `mcms-my-ngai@8.0.0 build`, `SUPABASE_URL: OK`, `SUPABASE_PUBLISHABLE_KEY: OK`, `Built dist/index.html; mode: online configured`. Nếu báo thiếu jsQR, kiểm tra dependency và Install Command; không bỏ kiểm tra build production. Sau Ready, mở Preview/Staging để nghiệm thu, rồi mới Promote/merge sang Production. Truy cập website, Ctrl+F5; đăng nhập lại nếu phiên cũ hết hạn.
 
-Menu và trang đầu ưu tiên Không gian làm việc → Nhiệm vụ → Lịch làm việc → Trao đổi công việc → Thông báo → Nhắc việc. Dashboard hiển thị nhiệm vụ chưa hoàn thành/quá hạn, lịch sắp tới, số tin chưa đọc, thông báo; tiếp theo là Drive, thống kê cá nhân, nhân sự/thiết bị/sản phẩm, cuối cùng là kinh phí. Kinh phí tổng hợp vẫn hiển thị cho tài khoản nội bộ, quyền thao tác không đổi.
+## 5. Sử dụng tính năng mới
 
-### Lịch làm việc
+### Chat và văn bản
 
-Chọn Ngày / Tuần / Tháng / Danh sách. Ngày và Tuần chia Sáng 00:00–11:59, Chiều 12:00–17:59, Tối 18:00–23:59. Hoạt động nằm ở buổi theo giờ bắt đầu, có giờ bắt đầu/kết thúc, địa điểm. Lịch qua ngày hiển thị ở các ngày liên quan. Thêm/sửa lịch bằng ngày và giờ `HH:mm` (ví dụ 08:00, 14:30, 19:00); không dùng AM/PM; múi giờ GMT+7. Kết thúc phải sau bắt đầu. Mã lịch, đăng ký và thông báo lịch cũ không thay đổi.
+- Trao đổi công việc → chọn Nhóm chung hoặc cá nhân → Gửi tin nhắn. Tìm tin nhắn theo từ khóa; Ghim/Bỏ ghim là danh sách ghim cá nhân, không phải ghim cho cả nhóm. Nhắc tên @ hỗ trợ chèn tên thành viên vào nội dung, chưa gửi thông báo riêng theo mention. Chỉ dùng chat cho nghiệp vụ.
+- Gửi văn bản → chọn PDF, DOCX thường hoặc TXT UTF-8 → thêm ghi chú → Gửi văn bản. Mỗi file tối đa 512 KiB, tổng payload văn bản đang lưu tối đa 10 MiB toàn CLB. Không nhận ảnh, video, DOCM, EXE, ZIP, XLSX hay file khác. Tệp lớn đưa lên Drive rồi dán link. Tải văn bản bằng nút bên dưới tin nhắn; không tự động hiển thị hoặc tải tệp trong luồng chat.
+- Chỉ người có quyền đọc tin nhắn mới được tải file; chat riêng chỉ người gửi và người nhận qua ứng dụng. Admin không có chức năng đọc hộp chat riêng người khác qua UI. Quản trị database vẫn có quyền kỹ thuật. Thu hồi tin nhắn xóa payload khỏi bảng hoạt động, không thể thu hồi bản đã tải. Backup/WAL có thể còn bản cũ. Hệ thống kiểm tra định dạng cơ bản nhưng không có công cụ quét mã độc; chỉ mở văn bản từ nguồn đáng tin.
+- Bật Web Push trong Thông báo trên từng thiết bị. Tin nhắn mới yêu cầu gửi push sau khi lưu, có Cron dự phòng mỗi ngày khoảng 08:00 Việt Nam (lịch Vercel hiện có). Nội dung push chung, không hiển thị nội dung chat/văn bản trên màn hình khóa. Tối đa 25 đăng ký mỗi lượt, giới hạn theo thiết bị; không cam kết gửi tức thì hoặc đến mọi thiết bị ngay, nhất là gói free. Nhắc nhiệm vụ sắp đến hạn/quá hạn và lịch trong 24h sử dụng đợt gửi dự phòng; nhắc trong app khi mở. Không có lịch push chính xác từng phút.
 
-Xuất lịch ICS → nhập thủ công trong Google Calendar nếu cần. Chưa tích hợp đồng bộ hai chiều qua Google Calendar API.
+### Nhiệm vụ và lịch
 
-### Giao nhiệm vụ nhiều người
+- Giao nhiệm vụ độc lập/cho nhiều thành viên như v7. Thành viên cập nhật tiến độ, nộp đường dẫn sản phẩm và chuyển Chờ duyệt. Người có quyền chọn nhiệm vụ → Nghiệm thu → chấp nhận và chấm điểm 1–5 hoặc yêu cầu chỉnh sửa (nhập nhận xét). Bản ghi nghiệm thu dùng cho thống kê chất lượng, không tự động quyết định khen thưởng. Cơ chế duyệt nhiệm vụ cũ được giữ để tương thích; nên dùng luồng nghiệm thu mới nếu cần ghi điểm và nhận xét.
+- Lịch ngày/tuần/tháng, 24h, Sáng/Chiều/Tối giữ nguyên. Khi thêm/chỉnh lịch có thời gian giao nhau với lịch đang hiển thị, cảnh báo trước khi lưu; có thể tiếp tục vì CLB có hoạt động song song. Lịch cá nhân dựa vào lịch đã xác nhận tham gia; không đồng bộ Google Calendar hai chiều.
 
-Admin/Ban Chủ nhiệm/Quản lý ban → Nhiệm vụ → Giao việc cho nhiều thành viên. Chọn người đang hoạt động, tên việc, hạn, ưu tiên, nội dung. Lịch liên quan tùy chọn. Mỗi người nhận một bản ghi nhiệm vụ độc lập và tiến độ riêng. Quản lý ban chỉ giao trong phạm vi được phép. Thành viên cập nhật tiến độ, dán link kết quả Drive/YouTube theo quy trình hiện tại và chuyển Chờ duyệt; lãnh đạo nghiệm thu. Dashboard ưu tiên việc quá hạn và khẩn/cao. Nhắc việc vẫn hiển thị các hạn trong 3 ngày tới như v6. Không tải file sản phẩm lên chat.
+### Drive và giao diện
 
-### Chat văn bản
+- Dashboard → Google Drive CLB → Cấu hình liên kết: giữ đường dẫn thư mục gốc. Danh mục liên kết → Thêm liên kết: phân loại theo Hoạt động/Nhiệm vụ/Sản phẩm/Văn bản/Khác; chọn bản ghi liên quan nếu có. MCMS lưu URL, không sao chép file. Chỉ sử dụng link Google Drive/Docs được chia sẻ đúng quyền; không đặt cả kho nội bộ ở chế độ public nếu không cần.
+- Sáng/Tối: tùy chỉnh riêng trên thiết bị. Dashboard → Tùy chỉnh: ẩn/hiện các khu vực phụ (Drive, Hoạt động cá nhân, Nguồn lực). Nhiệm vụ, lịch, trao đổi và thông báo ưu tiên ở đầu; kinh phí vẫn cuối. Tùy chỉnh hiển thị không làm mất dữ liệu, không thay đổi quyền.
 
-Trao đổi công việc → Nhóm chung CLB hoặc người nhận. Tối đa 2.000 ký tự/tin, chỉ văn bản, không có ảnh, video hoặc đính kèm. Có trả lời tin, thu hồi tin của chính mình, số chưa đọc, xác nhận đã đọc trong chat riêng, chỉ báo có hoạt động trong 2 phút gần đây. Thu hồi thay nội dung trong database bằng thông báo thu hồi, không thể xóa bản đã sao chép/chụp màn hình. Chat tải nội dung khoảng 5 giây khi mở chat; chỉ báo và Dashboard khoảng 15 giây khi ứng dụng đang mở. Không tự tải tệp hoặc nhúng link Drive. Tin chưa đọc cũ có thể được tính lần đầu sau migration; mở cuộc trò chuyện để đánh dấu đọc. Các thông báo chat là trong ứng dụng; Web Push hiện có tiếp tục phục vụ thông báo/lịch nghiệp vụ, chưa có Web Push riêng cho chat.
+### Báo cáo Word theo mẫu CLB
 
-### Google Drive CLB
+1. Admin/Ban Chủ nhiệm → Báo cáo → Soạn báo cáo Word theo mẫu.
+2. Chọn khoảng ngày (ngày bắt đầu có thể để trống để tổng hợp đến ngày kết thúc), ngày ký, số văn bản và tên người ký (mặc định Ngô Tín Nhiệm).
+3. Tạo dự thảo. Thống kê lấy từ dữ liệu người có quyền đang xem; tài chính theo kỳ, hoạt động theo ngày bắt đầu, sản phẩm và khen thưởng theo ngày ghi nhận; nhân sự, số ban và thiết bị là số liệu hiện có, trạng thái hoàn thành tại thời điểm lập. Đây không phải bản chụp hồi tố của cơ sở dữ liệu.
+4. Sửa các phần Ưu điểm, Khó khăn/hạn chế, Nguyên nhân và Phương hướng 1–5 nếu cần; chọn Xuất Word DOCX. Mở bằng Word, kiểm tra tên đơn vị, số văn bản, ký tên, nơi nhận, số liệu và ngắt trang trước khi ban hành. Mẫu dùng bố cục, thể thức, đoạn văn và bảng tài chính của văn bản đã gửi; phần nội dung động tự điền, có thể thay đổi số trang. Không sử dụng AI.
+5. Báo cáo Excel/PDF và báo cáo định kỳ cũ giữ nguyên. Để lấy PDF đúng mẫu mới, mở DOCX trong Word → File → Export/Save as PDF. Mẫu Word mới không tự động áp dụng cho các định dạng báo cáo cũ.
 
-Admin → Dashboard → Google Drive CLB → Cấu hình liên kết. Dán URL thư mục `https://drive.google.com/drive/folders/ID?usp=sharing` rồi Lưu. Thành viên mở bằng nút Mở Google Drive, trình duyệt sử dụng quyền chia sẻ Drive sẵn có. Không cần public thư mục nếu đã cấp quyền cho Google account thành viên. Nếu chia sẻ công khai, chỉ đặt Người xem với thư mục/tệp thực sự được phép công khai; người có link có thể truy cập ngoài MCMS. Link được lưu trong bảng riêng, không tải danh sách, không sao chép file hay lưu ảnh/video. Không cấp quyền Editor công khai. Để trống rồi Lưu để gỡ liên kết. Chưa có link thật trong bản phát hành.
+## 6. Checklist nghiệm thu trước Production
 
-### Điểm danh tại bàn liên tục
+- So sánh số thành viên, nhiệm vụ, lịch, tồn quỹ với bản sao trước nâng cấp; đăng nhập Admin, Leader, Manager, Member, Guest; xác nhận đăng nhập 18h, MFA, QR và các chức năng cũ.
+- Gửi tin thường, trả lời, ghim, tìm kiếm, gửi TXT/DOCX/PDF nhỏ, tải đúng nội dung, từ chối file >512 KiB và tổng >10 MiB. Thu hồi rồi kiểm tra không còn tải được. Dùng A/B/C kiểm tra C không thể đọc/tải văn bản chat riêng A↔B kể cả gọi trực tiếp RPC bằng quyền C. Guest bị từ chối.
+- Nghiệm thu nhiệm vụ, yêu cầu sửa, điểm, lịch sử; kiểm tra quản lý ban không nghiệm thu ngoài phạm vi. Kiểm tra nhiệm vụ độc lập và nhiều người.
+- Tạo/sửa/hủy lịch, thử trùng lịch và lịch cá nhân; kiểm tra thông báo lịch cũ và Web Push trên Chrome/Android/iOS PWA, chat riêng chỉ người nhận phù hợp; xác nhận Cron và giới hạn gói.
+- Thêm link Drive theo phân loại, kiểm tra người dùng có quyền phù hợp; không tự động tải file. Thử Dark Mode, tùy chỉnh Dashboard, giao diện điện thoại.
+- Xuất báo cáo Word với dữ liệu thử, kiểm tra bảng thu chi và số dư, tên người ký, nơi nhận, câu chữ sửa trước khi xuất. Đối chiếu sổ kế toán, số liệu thực tế, không ký ngay dự thảo.
 
-- Thành viên đã đăng ký và được xác nhận: Quét mã QR → Mã QR cá nhân để điểm danh tại bàn → Chọn hoạt động → Tạo mã QR cá nhân. Mã ngẫu nhiên có hiệu lực 2 phút, dùng một lần; chỉ cấp trong khoảng 30 phút trước giờ bắt đầu đến 30 phút sau giờ kết thúc.
-- Admin/Ban Chủ nhiệm: Quét mã QR → Máy quét điểm danh tại bàn (liên tục) → Chọn đúng hoạt động → Quét liên tục → Cho phép camera. Đưa mã cá nhân từng người trước camera. Máy chủ kiểm tra mã, vai trò, thời hạn, hoạt động, hồ sơ và đăng ký trước khi ghi nhận. Mã cũ tự điểm danh/mượn trả v6 vẫn có thể dùng ở máy quét cũ. Có nhập mã `MCMS7:...` nếu không mở được camera. Dừng quét khi xong.
-- Chọn hoạt động → Xuất điểm danh để nhận XLSX. Đi muộn = giờ ghi nhận sau giờ bắt đầu; vắng mặt = đã xác nhận nhưng chưa điểm danh khi hoạt động đã kết thúc/hoàn thành, trừ lịch hủy. Bản ghi điểm danh cũ không có thời gian được ghi rõ là chưa có giờ ghi nhận, không suy diễn. Thao tác điểm danh thủ công mới ghi thời gian máy người dùng, QR tại bàn ghi giờ máy chủ. Camera chỉ giải mã tại thiết bị, không tải ảnh lên máy chủ. Điểm danh QR không chứng minh GPS hoặc chống việc thành viên chia sẻ ảnh mã cho người khác; cán bộ phải đối chiếu trực tiếp.
+## 7. Giới hạn, backup và rollback
 
-### Thiết bị và bảo mật
+Không có kết nối trực tiếp tới Supabase/Vercel production trong quá trình phát triển. SQL chỉ kiểm tra tĩnh, chưa chạy trên PostgreSQL thật; kiểm thử trình duyệt dùng API giả lập. Dữ liệu chat và văn bản, pin, nghiệm thu, liên kết Drive lưu bảng riêng nên JSON backup nghiệp vụ không đủ; sao lưu database. Quota 10 MiB chỉ tính payload văn bản đang lưu, không phải toàn bộ dung lượng database, không gồm metadata, WAL hoặc backup. Không thêm ảnh/video, không có công cụ quét mã độc, không tự động xóa lịch sử. Chưa có đồng bộ Calendar hai chiều, thông báo @ riêng, SLA push tức thời, hay đo lường hiệu năng production. Vercel free có giới hạn dịch vụ; theo dõi usage.
 
-Bảo mật → Thiết bị đăng nhập. Hiển thị các phiên của chính tài khoản trong 18 giờ gần đây theo thông tin user-agent; tên thiết bị có thể không đầy đủ. Thu hồi quyền MCMS của phiên khác (không tự thu hồi phiên hiện tại; dùng Đăng xuất). RPC kiểm tra session bị thu hồi, quyền, tuổi phiên và MFA. Thiết bị khác không còn quyền gọi RPC nội bộ sau thu hồi; giao diện có thể còn dữ liệu đang hiển thị đến lần làm mới/kiểm tra phiên. Không thu hồi Auth của ứng dụng khác. MFA và đăng xuất toàn bộ từ v6 được giữ.
-
-## 5. Nghiệm thu trên staging trước khi đưa lên Production
-
-- So sánh số lượng thành viên, lịch, nhiệm vụ, tồn quỹ, báo cáo và ảnh cũ trước/sau. Đăng nhập Admin, Leader, Manager, Member, Guest. Guest không thấy Drive nội bộ/chat.
-- Chat A→B, kiểm tra tài khoản C kể cả Admin không đọc được cuộc trò chuyện riêng A↔B; kiểm tra quyền gửi/thu hồi, trả lời tin khác phòng bị từ chối, tin chưa đọc và trạng thái đọc, đăng xuất/xóa cache.
-- Giao cùng tên nhiệm vụ cho hai người không cần lịch. Kiểm tra mỗi người chỉ thấy/đổi nhiệm vụ trong phạm vi; quản lý ban không giao cho ban khác. Nộp link và duyệt.
-- Tạo/sửa/hủy lịch 08:00, 14:30, 19:00; kiểm tra ngày/tuần/tháng, xuất ICS, thông báo lịch và Web Push cũ. Tạo lịch qua ngày; không nhập kết thúc trước bắt đầu.
-- Kiểm tra QR tại bàn trên webcam và điện thoại thật, hai thành viên với mã khác nhau, mã hết hạn, trùng, sai hoạt động, người chưa xác nhận. Kiểm tra thiết bị iOS/Safari có jsQR sau build. Đối chiếu giờ điểm danh và Excel.
-- Gắn link Drive thử trên thư mục không nhạy cảm. Thành viên chỉ mở Drive theo quyền chia sẻ; Guest gọi RPC bị từ chối. Kiểm tra không phát sinh lưu file mới.
-- Dùng hai trình duyệt/thiết bị, thu hồi phiên thứ hai từ phiên thứ nhất. Phiên thứ hai bị chặn RPC nội bộ khi truy cập lại. Kiểm tra hết 18 giờ, khôi phục phiên, không bị lộ tin chat khi đổi tài khoản. Dùng staging để kiểm tra MFA thật.
-
-## 6. Giới hạn và rollback
-
-Bản v7 đã kiểm thử tự động Node và giao diện Chromium với API giả lập; SQL chưa thực thi trên PostgreSQL/Supabase thật. Camera được kiểm thử bằng stream và decoder mô phỏng, không phải thiết bị thực. Môi trường build cục bộ thiếu jsQR đã cài; Vercel sẽ cài từ package manifest, cần nghiệm thu. Tin chat và metadata tích lũy trong database nên cần theo dõi quota; không tự động xóa lịch sử và không tạo kho tệp. JSON backup không chứa các bảng chat, Drive, quyền phiên, mã QR; sao lưu database riêng. Nếu migration lỗi transaction sẽ không commit, không xóa dữ liệu. Nếu SQL đã commit nhưng frontend có lỗi, có thể redeploy commit v6.0 để quay lại giao diện cũ; không tự ý xóa bảng v7 hoặc chạy lại migration cũ. Chức năng thu hồi phiên v7 vẫn giữ ở database; nên nghiệm thu và có bản sao lưu trước khi rollback.
+Nếu SQL lỗi: dừng, rollback transaction theo thông báo, không chạy bước tiếp. Nếu SQL đã commit nhưng frontend lỗi, redeploy commit v7 từ Vercel/GitHub để khôi phục giao diện cũ. Giữ nguyên các bảng mới để tránh mất tin/văn bản/đánh giá đã tạo; tính năng mới không hiển thị trên v7. Không chạy DROP hoặc reset database. Nếu cần hoàn tác cả database, dùng quy trình backup/restore đã được nghiệm thu và xem xét dữ liệu phát sinh sau backup.
