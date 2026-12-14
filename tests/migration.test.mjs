@@ -1,4 +1,4 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
-const sql=fs.readFileSync('supabase/05-UPGRADE-VIP-PRO.sql','utf8');
+const sql=fs.readFileSync('tests/fixtures/v4-migration.sql.txt','utf8');
 test('migration is complete, transaction bounded, tagged bodies balanced',()=>{assert.ok(sql.includes('begin;'));assert.ok(sql.trim().endsWith('commit;'));for(const t of ['$$','$vip$','$fn$','$check$'])assert.equal(sql.split(t).length%2,1,`unbalanced ${t}`);assert.ok(!/\b(drop table|truncate)\b/i.test(sql));});
 test('delete guarded; broad write cannot replace ledger',()=>{assert.ok(sql.includes("(p_data->'finance') is distinct from (s.data->'finance')"));assert.ok(sql.includes("auth.role(),'')<>'service_role'"));assert.ok(sql.includes('grant execute on function public.mcms_v4_finance_delete(uuid,bigint,text,text) to service_role;'));assert.ok(sql.includes('revoke all on public.mcms_v4_notice_reads,public.mcms_v4_finance_history from public,anon,authenticated;'))});

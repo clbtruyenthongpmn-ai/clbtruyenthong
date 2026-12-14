@@ -1,8 +1,13 @@
-# MCMS VIP PRO v4.0
-Ứng dụng quản lý CLB Truyền thông Đoàn phường Mỹ Ngãi. Nâng cấp từ v3.0, giữ nguyên kiến trúc JSONB, Auth, QR, Realtime, Cron và PWA hiện có.
+# MCMS VIP PRO v5.0 — CLB Truyền thông Đoàn phường Mỹ Ngãi
 
-**Đọc `HUONG-DAN-NANG-CAP.md` trước.** Với project v3 đang chạy, chỉ chạy migration `supabase/05-UPGRADE-VIP-PRO.sql`, rồi `06-KIEM-TRA-VIP-PRO.sql`. Không chạy lại SQL setup/v3 trên database đang sử dụng.
+Nâng cấp từ v4: quản trị tài khoản trực tiếp, liên kết hồ sơ, khóa quyền, đặt lại/khôi phục sổ kinh phí với xác thực Admin, tự sinh thông báo khi thay đổi lịch, TOTP, nhật ký bảo mật, ảnh Storage riêng, Web Push và AI tùy chọn. Giữ PWA, QR, Realtime và báo cáo định kỳ v3/v4.
 
-Build: `npm run build` (Node >=20). Vercel Framework Other, Root `./`, Output `dist`. Giữ hai biến `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. Bổ sung biến **server-only** `SUPABASE_SECRET_KEY` để bật xác thực lại mật khẩu khi xóa kinh phí. Không commit khóa bí mật, dữ liệu thật, `dist/` hay bản sao lưu. Không đưa khóa bí mật vào frontend.
+- `supabase/07-UPGRADE-PRO-v5.sql`: migration duy nhất dành cho v4 đang hoạt động.
+- `supabase/08-KIEM-TRA-v5.sql`: kiểm tra chỉ đọc.
+- `supabase/09-TEST-LICH-ROLLBACK.sql`: test thật trên staging, rollback.
+- `HUONG-DAN-NANG-CAP.md`: hướng dẫn từng bước.
+- `KIEM-THU.md`: kết quả và giới hạn kiểm thử.
 
-`npm test`: build, kiểm thử Vercel Function mô phỏng, kiểm tra tĩnh SQL. `tests/v4_mock.py`: kiểm thử Chromium với API giả lập. Đây không phải kết quả kiểm thử Supabase hoặc Vercel thật. Xem `KIEM-THU.md`.
+Build: `npm run build`. Test: `npm test`. Không cần phụ thuộc npm bên ngoài. Deploy GitHub/Vercel (Other, dist, npm run build). Chỉ nhúng SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY vào HTML. SUPABASE_SECRET_KEY, VAPID_PRIVATE_KEY, CRON_SECRET, OPENAI_API_KEY chỉ ở máy chủ. Không commit .env thật.
+
+Chưa triển khai trên project thật. Sao lưu và nghiệm thu staging trước khi dùng dữ liệu chính thức. Không chạy lại SQL 00–06 trên database v4/v5. Bản JSONB 8 MB vẫn giữ, ảnh mới chuyển Storage riêng.
