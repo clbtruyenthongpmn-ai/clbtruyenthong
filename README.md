@@ -1,13 +1,6 @@
-# MCMS VIP PRO v5.0 — CLB Truyền thông Đoàn phường Mỹ Ngãi
+# MCMS VIP PRO v6.0
+Bản nâng cấp từ v5.0: chat nhóm CLB và riêng 1:1, phiên 18 giờ, nhiệm vụ độc lập, quét QR qua camera, loại bỏ báo cáo AI.
 
-Nâng cấp từ v4: quản trị tài khoản trực tiếp, liên kết hồ sơ, khóa quyền, đặt lại/khôi phục sổ kinh phí với xác thực Admin, tự sinh thông báo khi thay đổi lịch, TOTP, nhật ký bảo mật, ảnh Storage riêng, Web Push và AI tùy chọn. Giữ PWA, QR, Realtime và báo cáo định kỳ v3/v4.
+Đọc HUONG-DAN-NANG-CAP.md. Chạy SQL 10 và 11 sau khi sao lưu, sau đó cập nhật GitHub/Vercel. Không tạo lại database.
 
-- `supabase/07-UPGRADE-PRO-v5.sql`: migration duy nhất dành cho v4 đang hoạt động.
-- `supabase/08-KIEM-TRA-v5.sql`: kiểm tra chỉ đọc.
-- `supabase/09-TEST-LICH-ROLLBACK.sql`: test thật trên staging, rollback.
-- `HUONG-DAN-NANG-CAP.md`: hướng dẫn từng bước.
-- `KIEM-THU.md`: kết quả và giới hạn kiểm thử.
-
-Build: `npm run build`. Test: `npm test`. Không cần phụ thuộc npm bên ngoài. Deploy GitHub/Vercel (Other, dist, npm run build). Chỉ nhúng SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY vào HTML. SUPABASE_SECRET_KEY, VAPID_PRIVATE_KEY, CRON_SECRET, OPENAI_API_KEY chỉ ở máy chủ. Không commit .env thật.
-
-Chưa triển khai trên project thật. Sao lưu và nghiệm thu staging trước khi dùng dữ liệu chính thức. Không chạy lại SQL 00–06 trên database v4/v5. Bản JSONB 8 MB vẫn giữ, ảnh mới chuyển Storage riêng.
+Build: `npm install` rồi `npm run build`. Trên Vercel cần 3 biến Supabase cũ và các biến VAPID nếu sử dụng Web Push. Không cần khóa AI. `npm test` chạy kiểm thử Node. `tests/v6_mock.py` dùng Playwright/Chromium và API mô phỏng. Kết quả và giới hạn tại KIEM-THU.md.

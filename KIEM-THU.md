@@ -1,14 +1,15 @@
-# MCMS VIP PRO v5.0 – kết quả kiểm thử cục bộ
+# Kết quả kiểm thử MCMS VIP PRO v6.0
 
-## Đã thực hiện
-- `npm test`: 20/20 bài đạt. 13 bài kế thừa kiểm tra build, bảo mật xóa kinh phí và migration v4; 7 bài v5 kiểm tra từ chối member, mật khẩu sai, chuyển actor/revision đúng qua RPC server-only, tạo Auth sau kiểm tra liên kết, xác minh chữ ký VAPID ES256 + allowlist endpoint, từ chối ký ảnh ngoài projection và cấu trúc migration.
-- `node --check`: src/v5.js, các Vercel Function mới và script JavaScript nhúng trong HTML đã build.
-- `tests/v5_mock.py` trên Chromium: PASS dashboard Admin, điều kiện bắt buộc hồ sơ/ban trong form, danh sách bản sao kinh phí, liên kết từ thông báo cập nhật lịch (dữ liệu SQL mô phỏng), ghi/sửa kinh phí leader, xóa đúng/sai mật khẩu, ai chưa đọc, dashboard member chỉ số liệu tổng hợp, đánh dấu đã đọc, QR/mượn trả cũ, mobile 390px, chẩn đoán lỗi login và không lỗi JavaScript. Không chạy DB thực. Ảnh chụp nếu có là dữ liệu giả.
-- SQL: kiểm tra tĩnh cặp dollar quote, ngoặc, transaction, quyền grant/revoke, không DROP TABLE/TRUNCATE; cung cấp script staging rollback để chạy trigger trên PostgreSQL.
+- Node.js 22: 24/24 bài test tự động đạt, gồm 20 test kế thừa và 4 test mới (kiểm tra thời hạn phiên, cấu trúc/điều kiện SQL chat, nhiệm vụ/camera/AI, API AI trả 410).
+- Build cục bộ có cấu hình công khai mô phỏng: đạt. Kiểm tra cú pháp JS nội tuyến: đạt.
+- Chromium với API mô phỏng: 7 luồng đạt: đăng nhập; mô phỏng khởi động lại và khôi phục phiên (bộ nhớ localStorage mô phỏng); gửi chat nhóm và escape HTML; gửi chat riêng đúng người nhận; nhiệm vụ độc lập và bỏ AI; nhận mã bằng detector/camera mô phỏng và dừng luồng camera; hết 18 giờ tự đăng xuất và xóa phiên. Không có lỗi JS trong test này.
 
-## Chưa thực hiện và giới hạn
-- Không có PostgreSQL server hoặc thông tin truy cập project thật. Chưa chạy SQL migration, RPC RLS thực tế; chưa kiểm tra Auth Admin và TOTP live, Supabase Storage ký ảnh thật, Vercel Functions trên production, Web Push đến thiết bị thật, OpenAI API, Realtime thật, Cron thật, iOS/iPad thật. Cần nghiệm thu staging.
-- Web Push dùng thông báo chung không payload, gửi từ Vercel khi người quản lý lưu và lịch Cron dự phòng. Bị giới hạn bởi OS, browser, gói dịch vụ và đợt tối đa 25 thiết bị. Không cam kết gửi tức thời/tất cả thiết bị. AI tùy chọn có phí; chỉ gửi thống kê tổng hợp, không tự quyết định khen thưởng.
-- Khóa quyền MCMS có tác dụng tại RPC, không xóa tài khoản Auth; token cũ/URL ảnh đã ký có thời hạn. Nhật ký đăng nhập chỉ những lần ứng dụng ghi nhận, không thay thế Auth logs. Chưa hỗ trợ TOTP recovery tự phục vụ, factor điện thoại hoặc WebAuthn.
-- Ảnh upload mới của staff lưu Storage; ảnh cũ và hồ sơ public submit vẫn inline; không tự di chuyển dữ liệu cũ. JSONB 8 MB chưa đổi. Snapshot kinh phí và lịch sử có thể chứa thông tin riêng; cần backup DB/Storage riêng.
-- npm registry không truy cập được trong môi trường lập trình. Bản dùng Node crypto cho VAPID không payload và không thêm dependency bên ngoài; chữ ký đã kiểm thử nhưng chưa xác nhận nhà cung cấp push thật.
+## Chưa nghiệm thu
+- Chưa chạy SQL 10/11 trên PostgreSQL/Supabase thật. Kiểm thử SQL chỉ là kiểm tra tĩnh; cần kiểm thử quyền riêng tư A/B/C, tài khoản bị khóa/MFA và thời hạn phiên bằng cơ sở dữ liệu thật.
+- Môi trường chặn URL thử nghiệm, nên Chromium dùng set_content và localStorage giả lập; chưa kiểm thử đóng/mở PWA hoặc lưu phiên thật trên nhiều thiết bị.
+- DNS môi trường không tải được jsQR từ npm. Dependency được khai báo, Vercel phải cài đặt thành công. Chưa kiểm thử giải mã QR thật bằng camera, Safari/iOS, Android; kiểm thử camera dùng luồng canvas và detector giả. Có phương án quét bằng camera mặc định hoặc dán mã.
+- Chưa deploy trên Vercel thật, chưa kiểm tra Web Push, Auth Admin, Storage hay Realtime thật. Chat tự tải khoảng 5 giây khi đang mở, không phải WebSocket; chưa có push chat, tệp đính kèm, read receipts hoặc mã hóa đầu cuối.
+- Dữ liệu chat nằm riêng ngoài sao lưu JSON nghiệp vụ; phải sao lưu database nếu muốn giữ lịch sử chat.
+- Phiên lưu token trong localStorage để duy trì đăng nhập, không lưu mật khẩu; giới hạn truy cập RPC 18 giờ được thiết kế ở DB. Không dùng trên máy công cộng. Không thể đảm bảo token bị xóa khỏi máy đang đóng nếu không mở lại.
+
+Xem hướng dẫn nghiệm thu tại HUONG-DAN-NANG-CAP.md.

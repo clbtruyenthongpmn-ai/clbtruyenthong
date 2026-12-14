@@ -1,88 +1,43 @@
-# MCMS VIP PRO v5.0 — Hướng dẫn nâng cấp từ v4.0
+# MCMS VIP PRO v6.0 – nâng cấp từ v5.0
 
-## 1. Điều kiện và phạm vi
+## 1. Chuẩn bị
+- Dùng đúng project Supabase và Vercel hiện tại đã nâng cấp tới SQL 07/08 của v5.0.
+- Sao lưu JSON, ảnh và database theo quy trình hiện có. Kiểm tra số dư, số hồ sơ và các hoạt động. Tạm dừng nhập liệu.
+- Nên tạo project thử nghiệm trước. Không chạy lại SQL khởi tạo hoặc xóa mcms_state.
 
-Bản nâng cấp giữ nguyên dữ liệu JSONB, Auth, các tài khoản và quyền v4, QR, báo cáo Cron Supabase, Realtime, PWA. Không xóa các giao dịch hoặc bảng hiện có khi cài đặt. **Chưa kiểm thử trên Supabase/Vercel thật**; nên tạo project kiểm thử với dữ liệu giả, nghiệm thu trước khi nâng cấp hệ thống chính thức. Chỉ dùng file 07/08 cho database v4 đã hoạt động. Không chạy lại bộ SQL 00–06 hoặc dùng SQL cài mới trên database chính thức.
+## 2. Supabase
+- SQL Editor > New query. Mở `supabase/10-UPGRADE-v6.sql`, chọn toàn bộ, dán và chạy. File có `begin;` và `commit;`.
+- Thay đổi tạo bảng chat riêng và ba RPC; cập nhật mcms_current_role để giới hạn phiên Auth từ thời điểm tạo session 18 giờ, giữ kiểm tra quyền, trạng thái khóa, hồ sơ và MFA v5. Không sửa/xóa dữ liệu nghiệp vụ cũ. Sau migration phiên cũ quá 18h phải đăng nhập mới.
+- Chạy `supabase/11-KIEM-TRA-v6.sql`. Kỳ vọng theo thứ tự: true, true, false, true, false, true. Không cấp quyền SELECT trực tiếp cho authenticated hoặc anon. Thử bằng ít nhất ba tài khoản thật A/B/C: A gửi riêng B, C không đọc được; khách không gọi được RPC; tất cả tài khoản nội bộ xem nhóm chung. Thử cả tài khoản đã khóa và MFA.
+- Kiểm tra các phân hệ cũ vẫn hoạt động trước khi đưa vào sử dụng. SQL mới chưa được thực thi trên PostgreSQL thật trong môi trường xây dựng.
 
-## 2. Sao lưu trước nâng cấp
+## 3. GitHub và Vercel
+- Giải nén ZIP. Tải toàn bộ các tệp vào cấp gốc repository hiện có, đặc biệt src/v6.js, src/cloud.js, src/index.template.html, src/v5.js, src/v3.js, build.mjs, package.json, package-lock.json, vercel.json, public/sw.js, api/assistant.js. Ghi đè tệp cũ đúng vị trí. API assistant.js mới trả 410 để vô hiệu hóa endpoint AI cũ kể cả khi GitHub không xóa tệp.
+- Framework Other; Root Directory ./; Install Command mặc định (npm install hoặc npm ci); Build Command npm run build; Output Directory dist. Không bỏ qua cài dependencies: jsQR 1.4.0 được khai báo để hỗ trợ trình duyệt không có BarcodeDetector. Vercel build kiểm tra thư viện tồn tại và sao chép vào dist/jsQR.js. Không cần CDN. Nếu npm ci/install thất bại xem Build Logs; thử npm install tại máy có Internet và commit package-lock mới. Môi trường xây dựng hiện tại không có DNS để lấy gói, do đó chưa thử được nhánh jsQR.
+- Giữ SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY; giữ VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET nếu đã bật push. Không thêm biến mới. Có thể bỏ GROQ_API_KEY, GROQ_MODEL, OPENAI_API_KEY, OPENAI_MODEL nếu không dùng ở nơi khác; thu hồi khóa riêng MCMS nếu không còn dùng. Không đưa khóa vào repository.
+- Commit changes, Vercel deploy Production. Kiểm tra build log phiên bản 6.0.0, online configured. Mở domain Production, Ctrl+F5. Lần đầu nâng cấp đăng nhập lại một lần. Không cần cài lại PWA nếu vẫn dùng cùng domain.
 
-1. Admin vào MCMS v4 → Hệ thống → Sao lưu & phục hồi → Tải bản sao JSON. Lưu ngoài GitHub.
-2. Nếu có thể, tạo backup PostgreSQL và Storage, ghi lại cấu hình Auth/roles, Cron, Vercel env. JSON nghiệp vụ không bao gồm tài khoản Auth, quyền, lịch sử đầy đủ.
-3. Tạm dừng nhập liệu và ghi nhận số lượng thành viên, thiết bị, giao dịch, hoạt động; ghi lại số dư quỹ và tài khoản Admin đang hoạt động.
-4. Trên Supabase SQL Editor, kiểm tra `select to_regclass('auth.mfa_factors'), to_regclass('storage.buckets'), to_regprocedure('public.mcms_v4_finance(bigint,text,jsonb,text)');`. Cả 3 phải khác NULL.
+## 4. Chat
+- Mở menu Trao đổi công việc. Chọn Nhóm chung CLB hoặc một người trong danh sách nội bộ. Nhập tin nhắn tối đa 2000 ký tự và nhấn Gửi. Nhấn Tin cũ hơn để đọc thêm. Tự tải lại cuộc trò chuyện khoảng 5 giây khi trang chat đang mở. Không yêu cầu Web Push hay AI. Chưa có thông báo push cho chat, đính kèm, trạng thái đã đọc, nhóm riêng theo ban hoặc mã hóa đầu cuối.
+- Tin nhắn riêng chỉ người gửi/nhận được đọc qua RPC; quản trị cơ sở dữ liệu vẫn có khả năng truy cập. Bảng chat không nằm trong JSONB và không tự có trong bản sao JSON của v5. Sao lưu riêng bằng công cụ backup PostgreSQL/Supabase hoặc xuất bảng mcms_v6_chat bằng công cụ quản trị có quyền. Bảo vệ bản sao, không đưa lên GitHub.
 
-## 3. SQL migration
+## 5. Phiên đăng nhập
+- Mở lại app trên cùng trình duyệt/domain sau khi đóng: phiên được khôi phục nếu còn hiệu lực và tài khoản còn quyền. Không lưu mật khẩu, nhưng access/refresh token lưu trong localStorage để duy trì phiên. Không dùng trên máy công cộng; đăng xuất thủ công khi bàn giao máy.
+- Giới hạn tuyệt đối 18 giờ kể từ khi đăng nhập (không tự kéo dài bằng thao tác); không sử dụng 18 giờ cũng hết phiên. Khi đóng app, kiểm tra khi mở lại; khi đang mở, kiểm tra mỗi 5 giây, khi hiện lại hoặc trước khi gọi RPC. Database kiểm tra tuổi auth.sessions, không phụ thuộc đồng hồ client. MFA và phân quyền v5 vẫn giữ. Chưa thay đổi thiết lập thời hạn toàn hệ thống của Supabase; nếu Auth có giới hạn ngắn hơn vẫn phải đăng nhập lại sớm hơn. Mất mạng tạm thời không tự xóa phiên khi khôi phục/refresh.
+- Đăng xuất xóa token cục bộ, yêu cầu thu hồi phiên nếu có mạng. Chế độ ẩn danh hoặc xóa dữ liệu website không duy trì phiên. Nếu gặp MCMS_ROLE sau migration, đăng xuất và đăng nhập mới, kiểm tra tài khoản đã cấp quyền và auth.sessions; không gỡ kiểm tra bảo mật tùy tiện.
 
-- Mở `supabase/07-UPGRADE-PRO-v5.sql` bằng VS Code/Notepad. Ctrl+A/C, dán vào New query. Kiểm tra đầu file có `begin;`, cuối file có `commit;`. Không bôi đen một phần rồi Run. Cảnh báo destructive có thể xuất hiện vì thay trigger; kiểm tra đúng file và đã backup trước khi xác nhận. Nếu lỗi, dừng lại, không chạy SQL cài mới.
-- Chạy `08-KIEM-TRA-v5.sql` (chỉ đọc). Kiểm tra số lượng dữ liệu giữ nguyên, 3 bảng v5 có RLS = true, trigger `mcms_v5_schedule_notice` có tgenabled = O, bucket private = false ở cột public. Các cột `must_false` phải false, `must_true` phải true.
-- `09-TEST-LICH-ROLLBACK.sql`: **chỉ chạy trên project thử nghiệm** để kiểm thử thật trigger tạo lịch, sửa địa điểm, không sinh trùng khi không thay đổi, hủy lịch. Khối lệnh rollback toàn bộ. Không tự ý chạy test giả trên database chính thức.
-- Cron tổng hợp báo cáo v3 và Realtime `mcms_signal` giữ nguyên. Không thêm bảng chứa hồ sơ hay tài chính vào publication.
+## 6. Nhiệm vụ độc lập
+- Mục Nhiệm vụ > Thêm. Nhập nội dung, thành viên, hạn hoàn thành, ưu tiên, ghi chú. Hoạt động liên quan (tùy chọn) có thể để trống. Nhiệm vụ cũ có liên kết lịch được giữ nguyên. Quản lý ban tiếp tục giao nhiệm vụ theo phạm vi ban, thành viên cập nhật tiến độ nhiệm vụ của mình.
 
-## 4. GitHub và Vercel
+## 7. Camera quét QR
+- Vào Quét mã QR > Mở camera. Cho phép camera trên HTTPS. Camera sau được ưu tiên, dùng webcam trên PC nếu có. Khi đọc được mã hợp lệ của MCMS, camera dừng và điền mã vào ô xác nhận. Nhấn Xác nhận QR để ghi nhận; RPC cũ vẫn kiểm tra hiệu lực, đăng ký, chống trùng, quyền tài khoản. Không tự xác nhận chỉ vì đọc được QR. Camera dừng khi rời trang, ẩn tab hoặc hết phiên.
+- Trình duyệt có BarcodeDetector dùng trực tiếp; nếu không dùng jsQR được cài trong build. Nếu không cấp quyền hoặc thiếu camera, dùng camera mặc định điện thoại hoặc dán mã. Kiểm thử iOS/iPadOS và Android thật. Không quét QR trên chính màn hình thiết bị đang mở camera; hiển thị QR trên thiết bị khác.
 
-Giữ repository và project hiện tại. Giải nén ZIP, tải các tệp/thư mục bên trong lên đúng gốc GitHub, bao gồm `api/`, `lib/`, `src/`, `public/`, `branding/`, `scripts/`, `build.mjs`, `package.json`, `package-lock.json`, `vercel.json`. Không upload nguyên ZIP hoặc dist, .env thật, backup. Commit main.
+## 8. Nghiệm thu
+- Kiểm tra tài khoản Admin, Leader, Manager, Member; mở lại cùng trình duyệt; đăng xuất; hết phiên; kiểm tra MFA.
+- Chat nhóm, chat riêng và cách ly giữa A/B/C; nhập HTML như văn bản; gửi lại khi mạng lỗi; kiểm tra tin cũ.
+- Giao nhiệm vụ độc lập, sửa nhiệm vụ cũ; quét QR điểm danh bằng camera thật và kiểm tra chống trùng.
+- Kiểm tra báo cáo tháng/quý/năm, thông báo lịch, Web Push, quản lý kinh phí, Storage. Không còn nút báo cáo AI, endpoint cũ trả 410.
 
-Vercel → Settings → Environment Variables, Production:
-
-| Key | Type | Yêu cầu |
-|---|---|---|
-| SUPABASE_URL | Config | Giữ nguyên URL đúng project |
-| SUPABASE_PUBLISHABLE_KEY | Config | Giữ nguyên khóa công khai |
-| SUPABASE_SECRET_KEY | Secret | Bắt buộc cho tạo tài khoản, xóa/khôi phục kinh phí và ảnh Storage |
-
-Secret chỉ lấy ở Supabase Project Settings → API Keys → Secret keys. Không gửi qua ChatGPT, không đưa vào JS/HTML/GitHub. Có thể dùng khóa service_role cũ nếu project chưa có secret key mới. Không dùng làm publishable key. Bản build chỉ nhúng URL và khóa công khai.
-
-Framework Other; Root ./ nếu package.json ở gốc; Build `npm run build`; Output `dist`; Install mặc định. Kiểm tra Vercel Deployments, Production, Build Logs có `mcms-my-ngai@5.0.0` và `Built dist/index.html; mode: online configured`. Sau khi đổi biến môi trường phải redeploy. Mở đúng domain Production, Ctrl+F5 hoặc cửa sổ ẩn danh. Nếu PWA vẫn cũ, đóng mọi cửa sổ PWA và mở lại, có thể gỡ/cài lại nếu cần. Không xóa database.
-
-## 5. Tạo và quản lý tài khoản ngay trên ứng dụng
-
-Admin → Hệ thống → Cài đặt → Quản trị tài khoản trực tiếp. Nhấn Tạo tài khoản. Nhập email, mật khẩu ban đầu (12–128 ký tự), vai trò. Nếu email giống hồ sơ đang hoạt động, hệ thống gợi ý tự chọn hồ sơ duy nhất. Nếu khác email, chọn thủ công đúng người. Member/manager bắt buộc liên kết hồ sơ; manager bắt buộc chọn ban đang hoạt động mà người đó thuộc về. Admin/leader có thể không gắn hồ sơ (muốn tự QR phải gắn). Không chọn hồ sơ đã liên kết người khác. Nhập mật khẩu Admin hiện tại để xác nhận. Máy chủ kiểm tra quyền Admin, xác thực mật khẩu, kiểm tra liên kết ở DB, tạo Auth và cấp quyền.
-
-Tài khoản có sẵn: chọn Sửa quyền. Không tạo lại email đã tồn tại. Nếu tạo Auth thành công nhưng cấp quyền thất bại, hệ thống thông báo PARTIAL_CREATE: làm mới danh sách rồi chọn Sửa quyền, không tạo lại. Có thể khóa/mở khóa quyền MCMS (không xóa Auth hoặc nhân sự), đặt lại mật khẩu, xem nhật ký. Không tự khóa hoặc đổi quyền chính mình. Chỉ người sở hữu tài khoản nên nhận mật khẩu qua kênh an toàn; đổi mật khẩu ngay khi đăng nhập lần đầu. Đặt lại mật khẩu không phải bảo đảm hủy ngay JWT đã phát, dùng khóa quyền nếu cần chặn ngay dữ liệu. Khi khóa, tài khoản có thể vẫn xác thực Auth nhưng không đọc được dữ liệu nội bộ; chức năng công khai còn xem được. Việc tạo Auth và cấp quyền là hai thao tác dịch vụ, không phải một transaction duy nhất.
-
-## 6. Lịch hoạt động → Thông báo (tự động)
-
-Admin/Ban Chủ nhiệm vào Hoạt động → Lịch hoạt động → Thêm hoặc Sửa → Lưu. Trigger database tự tạo thông báo khi:
-- Tạo hoạt động mới: `Lịch mới: ...`.
-- Sửa thời gian, địa điểm, nội dung, số người, người phụ trách, trạng thái và các trường lịch: `Cập nhật lịch: ...`.
-- Hủy hoặc xóa lịch: `Hủy lịch: ...` (xóa có thể bị chặn nếu dữ liệu liên quan còn tồn tại).
-
-Thông báo chứa giờ/địa điểm/trạng thái trước và sau, thời gian cập nhật theo giờ Việt Nam. Không sao chép chi tiết ghi chú nội bộ hoặc thông tin tài chính. Tất cả tài khoản nội bộ có quyền hợp lệ nhận thông báo chưa đọc. Khách không thấy thông báo lịch tự động, kể cả khi lịch được công khai. Khi mở thông báo, nút Xem lịch hoạt động mở hoạt động nếu vẫn tồn tại. Ban Chủ nhiệm xem Ai chưa đọc. Không cần tạo thông báo thủ công. Không tạo trùng nếu chỉ lưu mà thông tin lịch không đổi. Realtime gửi tín hiệu thay đổi và tải lại dữ liệu có phân quyền; khi WebSocket không kết nối sẽ kiểm tra dự phòng, không làm mất biểu mẫu đang nhập.
-
-## 7. Đặt lại và phục hồi kinh phí
-
-Admin → Kinh phí → Khôi phục và bảo trì → Đặt lại sổ. Nhập lý do, `XAC NHAN`, mật khẩu Admin. **Toàn bộ thu, chi, phiếu đảo, tồn đầu kỳ về 0; giữ mã số phiếu đang chạy, không thay nhân sự/thiết bị/lịch.** Máy chủ tự lưu bản sao riêng gồm sổ kinh phí và tồn đầu kỳ trong cùng transaction, rồi ghi nhật ký. Bản sao sổ → Phục hồi: thay thế sổ bằng snapshot đã chọn, đồng thời sao lưu sổ hiện tại. Giao dịch đã xóa → Phục hồi: chỉ phiếu thông thường, kiểm tra trùng ID/mã, số dư theo ngày, hoạt động liên kết. Các báo cáo định kỳ lưu trước đó không bị ghi đè tự động; báo cáo trực tiếp lấy số liệu hiện tại. Nên xuất và đối chiếu báo cáo trước/sau.
-
-## 8. TOTP và quản lý phiên
-
-Tài khoản → Bảo mật (thanh trên) → Thiết lập TOTP. Bảo đảm Supabase Auth hỗ trợ TOTP enroll/verify. Dùng ứng dụng Authenticator quét QR, nhập mã 6 số, xác nhận. Sau khi xác minh factor, SQL yêu cầu JWT AAL2 đối với tài khoản có MFA verified. Tài khoản chưa đăng ký MFA vẫn đăng nhập bằng mật khẩu. Lần đăng nhập sau có bước mã TOTP. **Thử với tài khoản thành viên thử trước, sau đó mới bật trên Admin.** Không gửi ảnh QR hoặc khóa bí mật. Nếu mất thiết bị TOTP, liên hệ chủ project Supabase để xử lý factor bằng công cụ Auth quản trị chính thức; giữ tài khoản Admin dự phòng an toàn. MCMS chỉ hỗ trợ TOTP, chưa hỗ trợ factor điện thoại/WebAuthn. Đăng xuất tất cả thiết bị thu hồi refresh token; access JWT có thể còn hiệu lực tới hết hạn. Nhật ký ghi đăng nhập thành công qua MCMS và thao tác quản trị, không phải toàn bộ Auth logs.
-
-## 9. Supabase Storage riêng
-
-Migration tạo bucket `mcms-v5-private`, private, file size limit 700000 byte, MIME PNG/JPEG/WebP. Ảnh mới do Admin/Ban Chủ nhiệm tải lên được nén và lưu ở bucket; JSON lưu tham chiếu theo hash. Server chỉ cấp signed URL 5 phút cho đường dẫn ảnh có trong projection người dùng. Các URL đã phát còn có thể dùng tới khi hết hạn, không chia sẻ chúng. Không đổi bucket thành public hoặc tạo policy cho tất cả mọi người. Ảnh cũ nội tuyến vẫn hiển thị; không tự chuyển ảnh cũ, đơn đăng ký công khai vẫn dùng ảnh nén nội tuyến. Nếu upload lỗi, kiểm tra `SUPABASE_SECRET_KEY` và bucket; ứng dụng không giả báo lưu. File upload có thể còn tồn tại nếu nghiệp vụ ghi sau đó thất bại.
-
-Sao lưu & phục hồi → Tải ZIP dữ liệu + ảnh: JSON và tệp ảnh đang được tham chiếu, tối đa 100 MB ảnh; không bao gồm toàn bộ lịch sử, Auth, ảnh không còn tham chiếu hoặc snapshot riêng. Để khôi phục trên project khác, tải lại các ảnh vào bucket giữ nguyên tên hash trước khi phục hồi JSON theo quy trình quản trị. JSON một mình không chứa bytes của ảnh Storage. Nên sao lưu toàn bucket và DB độc lập. Kiến trúc JSONB giới hạn 8 MB vẫn giữ; chưa chuyển toàn bộ sang bảng quan hệ.
-
-## 10. Web Push tùy chọn (không bắt buộc để nhận thông báo trong app)
-
-1. Cài Node.js trên máy tính nếu chưa có. Mở Terminal trong thư mục dự án, chạy `node scripts/generate-vapid.mjs`. Lưu kết quả tại nơi riêng, không đưa vào repository. Thay VAPID_SUBJECT thành mailto:email quản trị thật.
-2. Vercel → Settings → Environment Variables → Add: `VAPID_PUBLIC_KEY` (Config), `VAPID_PRIVATE_KEY` (Secret), `VAPID_SUBJECT` (Config), `CRON_SECRET` (Secret). Lấy từ lần sinh khóa duy nhất. Giữ ổn định khóa qua các phiên bản; nếu đổi khóa, người dùng cần tắt/bật lại đăng ký Push.
-3. Redeploy Production. `vercel.json` chứa lịch GET `/api/push` 01:00 UTC mỗi ngày (08:00 VN, có thể trễ theo gói). Nếu không dùng Push, có thể bỏ mục `crons` khỏi vercel.json để không gọi job không cấu hình. Kiểm tra giới hạn Cron của gói Vercel trước khi deploy. Hobby có giới hạn chạy hằng ngày; muốn nhắc nhiều lần trong ngày phải dùng gói/dịch vụ scheduler phù hợp. Cron Supabase báo cáo cũ độc lập.
-4. Mỗi tài khoản vào Thông báo → Bật Web Push, đồng ý quyền trình duyệt. Trên iPhone/iPad cần hệ điều hành/trình duyệt hỗ trợ và cài PWA vào màn hình chính. Push gửi thông báo chung, không gửi tên người, tài chính, địa điểm lên màn hình khóa. Service worker có thể hiện khi đóng web nếu OS hỗ trợ. Khi lưu lịch/thông báo, ứng dụng quản lý yêu cầu gửi ngay 1 đợt tối đa 25 thiết bị; có nút Gửi nhắc ngay. Cron là dự phòng, có cơ chế lease một phút và chống gửi cùng trạng thái chưa đọc. Không cam kết tức thời/mọi thiết bị; browser/OS/nhà cung cấp push có thể trì hoãn hoặc từ chối. Với số thiết bị lớn cần scheduler thường xuyên hơn. Tắt Web Push để hủy đăng ký trên thiết bị; nên tắt trên máy dùng chung trước khi đăng xuất. Endpoint được giới hạn nhà cung cấp phổ biến, các endpoint khác có thể không hỗ trợ.
-5. Kiểm thử thực tế trên Chrome/Edge/Android và iOS PWA trước khi vận hành. Chưa thử dịch vụ push thật trong môi trường lập trình. Thông báo trong app luôn hoạt động độc lập với cấu hình này.
-
-## 11. Trợ lý AI tùy chọn
-
-Tạo API key riêng tại OpenAI Platform, kiểm tra billing, model được phép sử dụng. Thêm `OPENAI_API_KEY` (Secret), `OPENAI_MODEL` (Config, tên model API thực tế) vào Vercel Production, Redeploy. Không dùng mật khẩu hoặc gói ChatGPT thay API key. Báo cáo → Trợ lý AI → Soạn báo cáo/Đánh giá hoạt động/Gợi ý tiêu chí khen thưởng → Chọn kỳ → Tạo dự thảo. Chỉ gửi số liệu tổng hợp (bao gồm thu/chi trong kỳ), không gửi hồ sơ cá nhân, tên cá nhân, chứng từ, nội dung liên kết. Dữ liệu tổng hợp vẫn có thể là nội bộ, cần phê duyệt của CLB trước khi dùng. Có thể phát sinh phí API. Bản dự thảo cần người có thẩm quyền kiểm tra; không tự quyết định khen thưởng. AI không bắt buộc cho báo cáo thông thường. Chưa kiểm thử OpenAI API thật.
-
-## 12. Nghiệm thu và xử lý sự cố
-
-- Dùng project thử trước: tạo và đăng nhập 4 vai trò; xác nhận member không truy cập API admin, mật khẩu sai không được reset quỹ; kiểm thử liên kết đúng/sai, tài khoản bị khóa, TOTP AAL1/AAL2, xóa và phục hồi dữ liệu giả; so sánh số dư trước/sau.
-- Tạo/sửa/hủy lịch thử: hai trình duyệt Admin và member; kiểm tra số chưa đọc, mở thông báo về lịch, kiểm tra ai chưa đọc, đánh dấu đã đọc, kiểm tra khách không nhận nội dung. Chạy `09-TEST-LICH-ROLLBACK.sql` trên staging.
-- Thử ảnh mới, ảnh cũ, tài khoản không có quyền ảnh, backup ZIP; thử Push khi app đóng, thử AI nếu đã cấu hình.
-- `MCMS_ROLE`: kiểm tra khóa tài khoản, hồ sơ đang hoạt động, ban và MFA. `PGRST202`: kiểm tra migration và schema cache. `SERVER_CONFIG`: kiểm tra Secret Key chỉ trên Vercel và redeploy. Lỗi Auth credential: kiểm tra email/mật khẩu đúng project. Lỗi Storage: kiểm tra bucket private và server env.
-- Nếu bản mới có lỗi, không chạy lại SQL v4 lên database đã nâng cấp. Dừng nhập liệu, xác định lỗi và phục hồi theo backup/kiểm thử. Rollback mã frontend không tự rollback migration; v4 không có luồng MFA mới. Khi có người đã dùng TOTP, chỉ rollback frontend có thể làm họ không vào được. Không xóa bảng mcms_state.
-
-## 13. Phạm vi kiểm thử
-
-20 kiểm thử Node (bao gồm v4 và v5), kiểm thử giao diện Chromium với API mô phỏng; SQL migration kiểm tra tĩnh. Chưa chạy PostgreSQL thật, Auth admin, MFA thật, Web Push thật, Storage thật, API AI thật, Vercel deploy hay kiểm thử iOS thật. Đọc KIEM-THU.md. Không tuyên bố production-ready cho tới khi nghiệm thu.
+## 9. Quay lui
+Sao lưu trước migration. Nếu cần quay lại, deploy lại mã nguồn v5 tương ứng và nhờ quản trị database khôi phục định nghĩa hàm mcms_current_role v5 từ bản sao/migration gốc; không xóa bảng chat hay chạy lại toàn bộ SQL cũ. Việc quay lui không được thực hiện trong thời gian đang nhập dữ liệu. Kiểm tra kỹ các phiên và quyền sau khi phục hồi.
