@@ -5,20 +5,56 @@ const validQR=t=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 function readQRFragment(){const value=new URLSearchParams(location.hash.slice(1)).get('qr');if(value&&validQR(value)){pendingQR=value;try{history.replaceState(null,'',location.pathname+location.search)}catch{}}}
 readQRFragment();
 addEventListener('hashchange',()=>{readQRFragment();if(pendingQR){if(internal())go('qr');else showLogin()}});
-// Version signal only. All record reads are authorized via mcms_read.
-function stopSync(){connectionGeneration++;connecting=false;clearInterval(heartbeat);clearInterval(poll);heartbeat=poll=null;let s=socket;socket=null;live=false;dirty=false;seenReminders.clear();if(typeof vipNotified!=='undefined')vipNotified.clear();archiveRows=[];archiveLoaded=false;try{s?.close()}catch{}}
-async function connectSocket(){if(!session||socket||connecting||!CONFIG.url)return;connecting=true;const gen=connectionGeneration;try{const auth=await token();if(gen!==connectionGeneration||!session||!auth)return;const u=CONFIG.url.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(CONFIG.key)+'&vsn=1.0.0';const s=new WebSocket(u);socket=s;const send=(topic,event,payload)=>{if(s.readyState===1)s.send(JSON.stringify({topic,event,payload,ref:String(++refNo)}))};
- const topic='realtime:mcms-v3';let joinRef='';let heartbeatToken=auth;
- s.onopen=()=>{if(socket!==s)return;send(topic,'phx_join',{config:{broadcast:{ack:false,self:false},presence:{key:'',enabled:false},postgres_changes:[{event:'UPDATE',schema:'public',table:'mcms_signal'}],private:false},access_token:auth});joinRef=String(refNo);clearInterval(heartbeat);heartbeat=setInterval(async()=>{if(socket!==s)return;send('phoenix','heartbeat',{});try{const t=await token();if(t&&t!==heartbeatToken){heartbeatToken=t;send(topic,'access_token',{access_token:t})}}catch{stopSync()}},25000);};
- s.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==='phx_reply'&&m.ref===joinRef){live=m.payload?.status==='ok';if(!live)s.close();else {dirty=true;syncNow();}}if(m.event==='postgres_changes'){dirty=true;syncNow()}if(m.event==='phx_error'||m.event==='phx_close')s.close();}catch{}};
- s.onerror=()=>{try{s.close()}catch{}};s.onclose=()=>{if(socket===s){socket=null;live=false;clearInterval(heartbeat)}};
- }catch{}finally{if(gen===connectionGeneration)connecting=false}}
-function startSync(){if(!session||!internal())return;if(!poll){poll=setInterval(()=>{if(!session)return;dirty=true;syncNow();connectSocket()},25000);connectSocket()} }
-function editing(){return (typeof v6Camera!=='undefined'&&!!v6Camera)|| document.getElementById('modal').classList.contains('open')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable;}
-async function syncNow(){if(!session||busy||syncing||!dirty||editing()||document.hidden)return;syncing=true;const gen=connectionGeneration;try{const result=await rpc('mcms_read');if(gen!==connectionGeneration||!session)return;if(busy||editing())return;dirty=false;const changed=result.revision!==revision||result.role!==role||result.member_id!==myMember||result.department_id!==myDepartment||JSON.stringify(result.data?._vip)!==JSON.stringify(db._vip);if(changed){if(result.role!==role){archiveRows=[];archiveLoaded=false;archiveError='';closeModal()}applyState(result);if(role==='guest'){remember(null);screen('Quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.',true);return}archiveLoaded=false;render();if(page==='archive')loadArchive();}else if(page==='archive'){loadArchive(true)}notifyReminders();}catch(e){if(e.status===401||e.status===403){remember(null);db=blank();lastState=null;role='guest';screen('Phiên đăng nhập hết hạn hoặc bị thu hồi.',true)}else dirty=true;}finally{syncing=false}}
-addEventListener('focus',()=>{dirty=true;syncNow()});document.addEventListener('visibilitychange',()=>{if(!document.hidden){dirty=true;syncNow()}});setInterval(()=>{if(dirty)syncNow()},1500);
+// Realtime invalidation + conditional fallback. No transport failure clears a valid session.
+let v9Failures=0,v9Next=0,v9LastOK=0,v9LastFull=0,v9StateEpoch=0,v9SyncEpoch=0,v9Probe=true,v9SocketNext=0,v9SocketFailures=0,v9SocketTimer=null,v9HeartbeatAck=0,v9Rtt=0;
+const v9ApplyBase=applyState;applyState=function(r){v9ApplyBase(r);v9StateEpoch++;v9LastOK=Date.now();v9Failures=0;v9Next=0};
+function v9Delay(n){return Math.min(30000,1000*2**Math.min(5,n-1))}
+function v9Status(){const el=document.getElementById('v9-sync-status');if(!el)return;let label=!navigator.onLine?'Ngoại tuyến · giữ dữ liệu cũ':v9Failures?'Đang kết nối lại':syncing?'Đang đồng bộ…':dirty?'Có cập nhật đang chờ':live?'Realtime':'Đồng bộ tự động';el.textContent=label+(v9LastOK?' · '+new Date(v9LastOK).toLocaleTimeString('vi-VN',{hour12:false}):'');el.dataset.state=!navigator.onLine||v9Failures?'warn':'ok';}
+function stopSync(){connectionGeneration++;v9SyncEpoch++;syncing=false;connecting=false;clearInterval(heartbeat);clearInterval(poll);clearTimeout(v9SocketTimer);heartbeat=poll=v9SocketTimer=null;let s=socket;socket=null;live=false;dirty=false;v9Failures=0;v9Next=0;v9LastOK=0;v9LastFull=0;v9SocketNext=0;v9SocketFailures=0;seenReminders.clear();if(typeof vipNotified!=='undefined')vipNotified.clear();archiveRows=[];archiveLoaded=false;try{s?.close()}catch{}}
+async function connectSocket(){
+ if(!session||socket||connecting||!CONFIG.url||!navigator.onLine||document.hidden||Date.now()<v9SocketNext)return;
+ connecting=true;const gen=connectionGeneration;
+ try{
+  const auth=await token();if(gen!==connectionGeneration||!session||!auth)return;
+  const u=CONFIG.url.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(CONFIG.key)+'&vsn=1.0.0';
+  const s=new WebSocket(u);socket=s;
+  const send=(topic,event,payload)=>{if(s.readyState===1)s.send(JSON.stringify({topic,event,payload,ref:String(++refNo)}))};
+  const topic='realtime:mcms-v3';let joinRef='',heartbeatToken=auth;
+  v9SocketTimer=setTimeout(()=>{if(socket===s&&!live)s.close()},10000);
+  s.onopen=()=>{if(socket!==s)return;send(topic,'phx_join',{config:{broadcast:{ack:false,self:false},presence:{key:'',enabled:false},postgres_changes:[{event:'UPDATE',schema:'public',table:'mcms_signal'}],private:false},access_token:auth});joinRef=String(refNo);v9HeartbeatAck=Date.now();clearInterval(heartbeat);
+   heartbeat=setInterval(async()=>{if(socket!==s)return;if(Date.now()-v9HeartbeatAck>55000){s.close();return}send('phoenix','heartbeat',{});try{const t=await token();if(socket===s&&t&&t!==heartbeatToken){heartbeatToken=t;send(topic,'access_token',{access_token:t})}}catch{if(socket===s)s.close()}},20000)};
+  s.onmessage=e=>{if(socket!==s)return;try{const m=JSON.parse(e.data);if(m.event==='phx_reply'&&m.topic==='phoenix')v9HeartbeatAck=Date.now();if(m.event==='phx_reply'&&m.ref===joinRef){live=m.payload?.status==='ok';if(!live)s.close();else{clearTimeout(v9SocketTimer);v9SocketFailures=0;v9SocketNext=0;dirty=true;syncNow()}}if(m.event==='postgres_changes'){dirty=true;syncNow()}if(m.event==='phx_error'||m.event==='phx_close')s.close();}catch{}v9Status()};
+  s.onerror=()=>{try{s.close()}catch{}};s.onclose=()=>{if(socket===s){socket=null;live=false;clearInterval(heartbeat);clearTimeout(v9SocketTimer);v9SocketNext=Date.now()+v9Delay(++v9SocketFailures);dirty=true;v9Status()}};
+ }catch{v9SocketNext=Date.now()+v9Delay(++v9SocketFailures)}finally{if(gen===connectionGeneration)connecting=false}
+}
+function startSync(){if(!session||!internal())return;if(!poll){poll=setInterval(()=>{if(!session||document.hidden)return;if(Date.now()-v9LastOK>(live?12000:3500))dirty=true;syncNow();connectSocket()},1000);connectSocket()} }
+function editing(){return !!v6Camera||document.getElementById('modal').classList.contains('open')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable;}
+async function syncNow(force=false){
+ if(!session||!internal()||busy||syncing||(!dirty&&!force)||document.hidden||!navigator.onLine||(!force&&Date.now()<v9Next))return;
+ // Do not replace active editors; still check role and revision on schedule.
+ syncing=true;dirty=false;const gen=connectionGeneration,epoch=++v9SyncEpoch,stateEpoch=v9StateEpoch,start=Date.now();v9Status();
+ try{
+  let result;const full=force||Date.now()-v9LastFull>60000;
+  if(v9Probe){try{result=await rpc('mcms_v9_sync',{p_revision:revision,p_role:role,p_member:myMember,p_department:myDepartment,p_unread:db._vip?.unread||[],p_force:full})}catch(e){if(e.code==='PGRST202'||e.status===404){v9Probe=false;result=await rpc('mcms_read')}else throw e}}else result=await rpc('mcms_read');
+  if(gen!==connectionGeneration||!session)return;
+  if(result.revoked||result.role==='guest'){v9AuthEnd('Phiên hết hạn hoặc quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.');return}
+  v9Rtt=Date.now()-start;v9LastOK=Date.now();v9Failures=0;v9Next=0;
+  if(result.unchanged){notifyReminders();return}
+  if(!result.data)throw Error('Phản hồi đồng bộ không hợp lệ.');
+  const scopeChanged=result.role!==role||result.member_id!==myMember||result.department_id!==myDepartment;
+  if(stateEpoch!==v9StateEpoch||busy){dirty=true;v9Next=Date.now()+300;return}
+  const changed=scopeChanged||result.revision!==revision||JSON.stringify(result.data?._vip)!==JSON.stringify(db._vip);
+  if(changed&&editing()&&!scopeChanged){dirty=true;v9Next=Date.now()+3500;return}
+  if(scopeChanged){archiveRows=[];archiveLoaded=false;archiveError='';closeModal();v7Reset();v6ChatGen++;v6ChatRows=[]}
+  if(changed){applyState(result);archiveLoaded=false;render();if(page==='archive')loadArchive()}
+  else if(page==='archive'&&full)loadArchive(true);
+  v9LastFull=Date.now();notifyReminders();
+ }catch(e){if(gen===connectionGeneration&&session){dirty=true;v9Next=Date.now()+v9Delay(++v9Failures)}}finally{if(epoch===v9SyncEpoch){syncing=false;v9Status()}}
+}
+function v9Wake(){if(!session||!internal())return;dirty=true;v9Next=0;v9SocketNext=0;syncNow();connectSocket();v9Status()}
+addEventListener('online',v9Wake);addEventListener('offline',v9Status);addEventListener('focus',v9Wake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)v9Wake()});
 // Mutations are atomic in PostgreSQL, and scoped users never send a full document.
-async function v3Mutation(name,args,msg){if(busy||!internal())return;lock(true);try{const result=await rpc(name,args);applyState(result);closeModal();render();toast(msg);return true}catch(e){toast('Chưa lưu: '+e.message);return false}finally{lock(false)}}
+async function v3Mutation(name,args,msg){if(busy||!internal())return;lock(true);try{const result=await rpc(name,args);applyState(result);closeModal();render();toast(msg);return true}catch(e){if(v6Transient(e)){dirty=true;v9Next=0;toast('Chưa nhận được xác nhận từ máy chủ. Kiểm tra đồng bộ trước khi thao tác lại.')}else toast('Chưa lưu: '+e.message);return false}finally{lock(false)}}
 function selfRegister(id){if(!scoped())return;if(!confirm('Đăng ký hoạt động bằng tài khoản của bạn?'))return;v3Mutation('mcms_v3_self',{p_kind:'registration',p_target:id},'Đã gửi đăng ký, chờ duyệt.');}
 function requestLoan(id){if(!scoped())return;const e=by('equipment',id);if(!e)return;openModal(`<h2>Đăng ký mượn thiết bị</h2><p>${esc(e.name)}</p><form onsubmit="submitLoanRequest(event,${esc(JSON.stringify(id))})"><div class="formgrid"><label>Số lượng<input type="number" name="quantity" min="1" max="${num(e.quantity)}" value="1" required></label><label>Ngày nhận<input type="date" name="start" value="${today()}" min="${today()}" required></label><label>Hạn trả<input type="date" name="end" value="${today()}" min="${today()}" required></label></div><div class="modalfooter">${btn('Hủy',action('closeModal'))}<button class="btn primary" type="submit">Gửi yêu cầu</button></div></form>`)}
 async function submitLoanRequest(e,id){e.preventDefault();const f=new FormData(e.target);await v3Mutation('mcms_v3_self',{p_kind:'loan',p_target:id,p_start:f.get('start'),p_end:f.get('end'),p_quantity:Number(f.get('quantity'))},'Đã gửi yêu cầu mượn.');}

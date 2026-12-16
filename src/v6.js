@@ -11,15 +11,61 @@ const v6RememberBase=remember;remember=function(s){if(s){const now=Date.now(),st
 function v6Activity(){if(!session||!v6Meta||document.hidden)return;const now=Date.now();if(!v6Valid(v6Meta,now)){v6Expire();return}if(now-v6Meta.last<15000)return;const stored=v6Read();if(stored&&v6Sid(stored.session)===v6Sid(session))v6Meta={...stored,last:now};else v6Meta.last=now;v6Save()}
 for(const ev of ['pointerdown','keydown','touchstart','scroll'])window.addEventListener(ev,v6Activity,{passive:true});
 async function v6Expire(){if(v6ExpiryBusy||!session)return;v6ExpiryBusy=true;const old=session;remember(null);db=blank();lastState=null;role='guest';myMember=myDepartment=null;closeModal();screen('Phiên đã hết 18 giờ. Vui lòng đăng nhập lại.',true);try{await request('/auth/v1/logout?scope=local',{},old.access_token)}catch{}finally{v6ExpiryBusy=false}}
-const v6TokenBase=token;token=async function(){if(!session)return null;if(!v6Valid(v6Meta)){await v6Expire();throw Object.assign(Error('Phiên đã hết 18 giờ'),{status:401})}const work=async()=>{if(!session||!v6Valid(v6Meta))throw Object.assign(Error('Phiên đăng nhập hết hạn'),{status:401});const saved=v6Read();if(v6Valid(saved)&&v6Sid(saved.session)===v6Sid(session)){v6Meta=saved;session=saved.session}return v6TokenBase()};return navigator.locks?navigator.locks.request(V6_KEY,work):work()};
+// Fast path does not contend on a cross-tab lock. Only one refresh may be in flight.
+let v9RefreshPromise=null,v9RefreshOwner=null;
+const v9Expiry=s=>Number(s?.expires_at)||0;
+function v9AdoptSaved(owner){
+ const saved=v6Read();
+ if(v6Valid(saved)&&v6Sid(saved.session)===owner){v6Meta=saved;session=saved.session}
+}
+function v9AuthEnd(message){
+ remember(null);v5PendingFactor=null;db=blank();lastState=null;role='guest';myMember=myDepartment=null;closeModal();screen(message,true);
+}
+token=async function(force=false,rejected=null){
+ if(!session)return null;
+ if(!v6Valid(v6Meta)){await v6Expire();throw Object.assign(Error('Phiên đã hết 18 giờ'),{status:401})}
+ const owner=v6Sid(session),gen=connectionGeneration;
+ v9AdoptSaved(owner);
+ const usable=()=>v9Expiry(session)>Date.now()/1000+60;
+ if((!force&&usable())||(force&&rejected&&session.access_token!==rejected&&usable()))return session.access_token;
+ if(v9RefreshPromise&&v9RefreshOwner===owner)return v9RefreshPromise;
+ const work=async()=>{
+  if(!session||v6Sid(session)!==owner||gen!==connectionGeneration||!v6Valid(v6Meta))throw Object.assign(Error('Phiên đã thay đổi.'),{code:'MCMS_STALE'});
+  v9AdoptSaved(owner);
+  if((!force&&usable())||(force&&rejected&&session.access_token!==rejected&&usable()))return session.access_token;
+  const refresh=session.refresh_token;
+  try{
+   const next=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:refresh});
+   if(!session||v6Sid(session)!==owner||gen!==connectionGeneration||!v6Valid(v6Meta))throw Object.assign(Error('Phiên đã thay đổi.'),{code:'MCMS_STALE'});
+   if(!next.access_token||!next.refresh_token)throw Error('Phản hồi làm mới phiên không hợp lệ.');
+   remember({...next,user:next.user||session.user,expires_at:next.expires_at||Math.floor(Date.now()/1000)+Number(next.expires_in||3600)});
+   return session.access_token;
+  }catch(e){
+   if(!session||gen!==connectionGeneration||v6Sid(session)!==owner)throw e;
+   // Another tab may already have rotated the token. Prefer that session.
+   v9AdoptSaved(owner);if(session.refresh_token!==refresh&&usable())return session.access_token;
+   // Only a definitive revocation/absent session ends login. Reuse races and network errors retry later.
+   if(['session_not_found','user_banned','refresh_token_not_found','refresh_token_already_used'].includes(e.code)){
+    await new Promise(r=>setTimeout(r,700));
+    if(!session||gen!==connectionGeneration||v6Sid(session)!==owner)throw e;
+    v9AdoptSaved(owner);if(session.refresh_token!==refresh&&usable())return session.access_token;
+    if(['session_not_found','user_banned','refresh_token_not_found'].includes(e.code))v9AuthEnd('Phiên không còn hiệu lực. Vui lòng đăng nhập lại.');
+   }
+   throw e;
+  }
+ };
+ const promise=navigator.locks?navigator.locks.request(V6_KEY,work):work();
+ v9RefreshPromise=promise;v9RefreshOwner=owner;
+ try{return await promise}finally{if(v9RefreshPromise===promise){v9RefreshPromise=null;v9RefreshOwner=null}}
+};
 window.addEventListener('storage',e=>{if(e.key!==V6_KEY||!session)return;const x=v6Read();if(!v6Valid(x)||v6Sid(x.session)!==v6Sid(session)){v6Meta=null;v6RememberBase(null);v6ChatGen++;v6ChatRows=[];v6Directory=[];v6StopCamera();db=blank();lastState=null;role='guest';closeModal();screen('Phiên đã thay đổi ở cửa sổ khác. Mở lại để tiếp tục.',false)}else{v6Meta=x;session=x.session}});
-function v6Tick(){if(session&&!v6Valid(v6Meta))v6Expire();if(page==='chat'&&internal()&&!document.hidden&&!busy)v6ChatLoad()}
+function v6Tick(){if(session&&!v6Valid(v6Meta))v6Expire();}
 setInterval(v6Tick,5000);document.addEventListener('visibilitychange',()=>{if(document.hidden)v6StopCamera();else v6Tick()});
 window.addEventListener('pagehide',v6StopCamera);
 pages.push(['chat','Trao đổi công việc','users']);
 const v6PageBase=renderPage;renderPage=function(){return page==='chat'?v6ChatPage():v6PageBase()};
 const v6NavBase=vipNav;vipNav=function(){return v6NavBase()+(internal()?`<button class="nav ${page==='chat'?'active':''}" ${action('go','chat')}>${ic('users')}<span>Trao đổi công việc</span></button>`:'')};
-const v6RenderBase=render;render=function(){if(page!=='qr')v6StopCamera();let draft=page==='chat'?document.getElementById('v6-message')?.value:'';v6RenderBase();const foot=document.querySelector('.navfoot');if(foot)foot.innerHTML='VIP PRO · v8.0<br>Đoàn phường Mỹ Ngãi';if(page==='chat'){const el=document.getElementById('v6-message');if(el&&draft)el.value=draft;queueMicrotask(()=>v6ChatLoad(true))}};
+const v6RenderBase=render;render=function(){if(page!=='qr')v6StopCamera();let draft=page==='chat'?document.getElementById('v6-message')?.value:'';v6RenderBase();const foot=document.querySelector('.navfoot');if(foot)foot.innerHTML='VIP PRO · v9.0<br>Đoàn phường Mỹ Ngãi';if(page==='chat'){const el=document.getElementById('v6-message');if(el&&draft)el.value=draft;queueMicrotask(()=>v6ChatLoad(true))}};
 function v6ChatPage(){return heading('Trao đổi công việc','Chat chung CLB và tin nhắn riêng · chỉ tài khoản nội bộ')+`<div class="card"><label>Cuộc trò chuyện<select id="v6-peer" onchange="v6SelectPeer(this.value)"><option value="">Nhóm chung CLB</option>${v6Directory.map(x=>`<option value="${esc(x.id)}" ${x.id===v6ChatPeer?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label><div class="actions">${btn('Tải lại',action('v6ChatLoad',true))}${btn('Tin cũ hơn',action('v6ChatOlder'))}</div><div id="v6-messages" role="log" aria-live="polite" style="height:clamp(220px,48vh,540px);overflow:auto;border:1px solid var(--line);border-radius:12px;padding:12px"></div><p id="v6-chat-error" role="status" class="small muted"></p><form onsubmit="v6ChatSend(event)"><label>Tin nhắn<textarea id="v6-message" maxlength="2000" required rows="3" placeholder="Nhập nội dung trao đổi..."></textarea></label><button type="submit" class="btn primary">Gửi tin nhắn</button></form></div>`}
 function v6PaintChat(force=false){const el=document.getElementById('v6-messages');if(!el)return;const near=el.scrollHeight-el.scrollTop-el.clientHeight<70;el.innerHTML=v6ChatRows.map(m=>`<div style="margin:8px 0;display:flex;justify-content:${m.sender===v5UserId()?'flex-end':'flex-start'}"><div style="max-width:86%;padding:10px 14px;border-radius:14px;border:1px solid #93b9d5"><b class="small">${esc(m.sender_name)}</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.body)}</div><small class="muted">${esc(new Date(m.created_at).toLocaleString('vi-VN'))}</small></div></div>`).join('')||empty('Chưa có tin nhắn.');if(force||near)el.scrollTop=el.scrollHeight;const err=document.getElementById('v6-chat-error');if(err)err.textContent=v6ChatError}
 async function v6ChatLoad(force=false){if(!internal()||page!=='chat'||v6ChatBusy)return;v6ChatBusy=true;const g=v6ChatGen,peer=v6ChatPeer;try{if(force||!v6Directory.length){const list=await rpc('mcms_v6_chat_directory');if(g!==v6ChatGen||!internal())return;v6Directory=list;const el=document.getElementById('v6-peer');if(el){el.innerHTML='<option value="">Nhóm chung CLB</option>'+list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');el.value=peer}}const data=await rpc('mcms_v6_chat_read',{p_peer:peer||null});if(g!==v6ChatGen||page!=='chat'||!internal())return;const map=new Map(v6ChatRows.map(x=>[x.id,x]));for(const x of data)map.set(x.id,x);v6ChatRows=[...map.values()].sort((a,b)=>a.id-b.id);v6ChatError='';v6PaintChat(force)}catch(e){if(g===v6ChatGen){v6ChatError=e.message;v6PaintChat()}}finally{v6ChatBusy=false}}
