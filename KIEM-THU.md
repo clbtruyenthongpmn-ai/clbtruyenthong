@@ -1,6 +1,6 @@
-# KIỂM THỬ MCMS v9.0
-- Node: 45/45 đạt (33 kiểm thử cũ + 12 mới), bao gồm build, bảo mật API, báo cáo, kiểm tra SQL tĩnh, mô phỏng refresh đồng thời, mạng lỗi, refresh tab khác, phản hồi cũ sau logout, fallback RPC, 403 tạm thời, thu hồi phiên, xung đột đọc–ghi, giữ form và tín hiệu đồng bộ mới.
-- Build local với cấu hình public giả lập: thành công.
-- Kiểm tra cú pháp JS: thực hiện với node --check; SQL được rà soát tĩnh.
-- Browser: không chạy được Playwright do môi trường không có executable Chromium thực sự (/usr/lib/chromium/chromium thiếu). Không tuyên bố kiểm thử browser v9 thành công.
-- Chưa kết nối Supabase/Vercel production của CLB, chưa chạy migration thực tế hoặc đo tốc độ với dữ liệu thật. Cần kiểm tra theo hướng dẫn sau triển khai.
+# KIỂM THỬ MCMS VIP PRO v10.0
+- 59/59 bài kiểm thử Node đạt gồm 45 bài hồi quy và 14 bài mới.
+- Kiểm thử logic ngày kết thúc, giữ ngày chỉnh riêng, giới hạn thời gian và trạng thái đăng ký; quyền duyệt leader, ngăn duyệt lịch tương lai/hủy/trùng; tích hợp mã JS toàn bộ adapter qua VM giả lập DOM; rà soát SQL khóa trạng thái, QR, phân quyền, cron, read fingerprint và email trùng.
+- Build với URL/key giả lập thành công; kiểm tra cú pháp JS build thành công.
+- SQL 18/19/20 được rà soát tĩnh; chưa thực thi trên PostgreSQL/Supabase thực tế. SQL 20 là kiểm tra chỉ đọc sau triển khai. Cron cần xác minh lịch sử job thực tế.
+- Chưa chạy trình duyệt thật do môi trường thiếu executable Chromium; chưa deploy lên production, chưa đo latency thật. Mục tiêu chu kỳ thăm dò không phải cam kết tốc độ mạng.

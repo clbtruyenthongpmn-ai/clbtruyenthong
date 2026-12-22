@@ -1,9 +1,13 @@
-# MCMS VIP PRO v9.0 — FAST SYNC
-CLB Truyền thông Đoàn phường Mỹ Ngãi. Bản nâng cấp trực tiếp v8.0 (Supabase/GitHub/Vercel), không thay đổi định dạng dữ liệu/backup.
-- Tối ưu đồng bộ dữ liệu có điều kiện (SQL 16); Realtime + kiểm tra dự phòng, retry có backoff.
-- Duy trì phiên 18 giờ, chống refresh đồng thời, không đăng xuất vì lỗi mạng tạm thời; không tự gửi lại thao tác ghi.
-- Chat kiểm tra nhanh hơn, dashboard cập nhật thông tin trao đổi, chỉ thay giao diện khi dữ liệu thay đổi.
-- Giữ quy trình tài chính, phân quyền, MFA, QR, báo cáo Word mẫu và Drive của v8.
-## Cập nhật
-Đọc HUONG-DAN-NANG-CAP.md trước. Chạy SQL 16 rồi 17 trên dự án v8 đang hoạt động, cập nhật mã nguồn repo và deploy. Giữ biến môi trường cũ.
-`npm ci` → `npm run build` (dist). `npm test` (kiểm thử Node). Không commit .env, dữ liệu cá nhân, dist or node_modules.
+# MCMS VIP PRO v10.0 — SMART SCHEDULE & ATTENDANCE
+Bản nâng cấp v9.0 cho CLB Truyền thông Đoàn phường Mỹ Ngãi.
+## Điểm mới
+- Lịch kết thúc tự chuyển Hoàn thành theo giờ Việt Nam; giữ Đã hủy. Cron Supabase mỗi phút.
+- Ngày kết thúc tự theo ngày bắt đầu khi thêm lịch; giữ giờ kết thúc, không ghi đè ngày đã chỉnh riêng hoặc lịch đang sửa.
+- Lịch mới/chỉnh sửa và mọi thông báo công khai; nội dung công khai có thể xem khi chưa đăng nhập. Lịch cũ riêng tư chưa chỉnh sửa vẫn giữ riêng tư.
+- Thành viên đã liên kết hồ sơ đăng ký trực tiếp, tự Đã xác nhận; chặn đăng ký trùng/quá sức chứa. Khách tiếp tục biểu mẫu xét duyệt để tránh lạm dụng.
+- Chỉ role leader (Ban Chủ nhiệm) xác nhận điểm danh; admin/manager/member không duyệt. QR điểm danh bị vô hiệu ở UI và DB; QR thiết bị giữ lại.
+- Realtime + fallback ~2–2,5 giây khi socket gián đoạn; kiểm tra 8 giây khi realtime hoạt động, không tải lại toàn bộ nếu không đổi. Giữ chính sách phiên 18h. 
+- Báo email đã tồn tại bằng tiếng Việt, hướng dẫn Sửa quyền.
+## Nâng cấp
+Đọc HUONG-DAN-NANG-CAP.md. Chạy SQL 18, 19, 20 theo thứ tự. Không chạy lại cài đặt đầu tiên. Deploy mã nguồn vào repo hiện tại theo SOP. Giữ khóa Vercel, không commit dữ liệu thật.
+`npm ci` → `npm run build` → dist. `npm test` chạy kiểm thử.
