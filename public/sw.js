@@ -1,5 +1,5 @@
 // Cache public, immutable shell assets only. Never cache API or authenticated HTML.
-const CACHE='mcms-public-v10-20261222';
+const CACHE='mcms-public-v11-20261225';
 const assets=['/offline.html','/icon-192.png','/icon-512.png','/manifest.webmanifest'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('mcms-public-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

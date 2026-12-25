@@ -19,9 +19,9 @@ test('automatic completion persists status, avoids canceled events and runs ever
 test('public rules preserve read fingerprints, no business deletion',()=>{assert.match(sql,/zz_mcms_v10_public_notice/);assert.match(sql,/update public.mcms_v4_notice_reads r set fingerprint/);assert.doesNotMatch(sql,/drop table|truncate|delete from/i)});
 test('new schedule form only auto-fills date when creating, not editing',()=>{assert.match(src,/if\(k==='activities'&&!id\)/);assert.match(src,/if\(end.value.slice\(0,10\)!==autoDate\)manual=true/);assert.match(src,/f=>f.k!=='public'/);assert.match(read('build.mjs'),/__V10_FEATURES__/);assert.match(read('src/v3.js'),/live\?8000:2000/)});
 test('duplicate email is diagnosed before new Auth user creation',()=>{const s=read('api/admin.js');assert.ok(s.indexOf("accounts.some(")<s.indexOf("'/auth/v1/admin/users','POST'"));assert.match(s,/EMAIL_EXISTS/);assert.match(s,/Sửa quyền/)});
-test('integrated v10 script initializes with all earlier adapters in order',()=>{
+test('integrated v11 script initializes with all earlier adapters in order',()=>{
  let html=read('src/index.template.html').replaceAll('__LOGO__','logo').replace('__CLOUD_ADAPTER__',read('src/cloud.js').replace('__CLOUD_CONFIG__','{"url":"","key":""}'));
- for(let i=3;i<=10;i++)html=html.replace('__V'+i+'_FEATURES__',()=>read('src/v'+i+'.js'));
+ for(let i=3;i<=11;i++)html=html.replace('__V'+i+'_FEATURES__',()=>read('src/v'+i+'.js'));
  const code=[...html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n').replace(/startCloud\(\);\s*$/,'');
  const el={innerHTML:'',classList:{contains:()=>false,add(){},remove(){},toggle(){}},addEventListener(){},insertAdjacentHTML(){},querySelector(){return null}};
  const ctx={console,Date,Intl,TextEncoder,TextDecoder,URL,URLSearchParams,crypto:globalThis.crypto,document:{head:el,body:el,getElementById:()=>el,querySelector:()=>null,addEventListener(){}},navigator:{onLine:true},location:{hash:'',protocol:'https:',hostname:'test',origin:'https://test'},history:{},localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){},removeItem(){}},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},addEventListener(){},queueMicrotask(){},confirm:()=>true,atob,btoa};

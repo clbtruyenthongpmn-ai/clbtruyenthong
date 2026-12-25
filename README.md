@@ -1,13 +1,12 @@
-# MCMS VIP PRO v10.0 — SMART SCHEDULE & ATTENDANCE
-Bản nâng cấp v9.0 cho CLB Truyền thông Đoàn phường Mỹ Ngãi.
-## Điểm mới
-- Lịch kết thúc tự chuyển Hoàn thành theo giờ Việt Nam; giữ Đã hủy. Cron Supabase mỗi phút.
-- Ngày kết thúc tự theo ngày bắt đầu khi thêm lịch; giữ giờ kết thúc, không ghi đè ngày đã chỉnh riêng hoặc lịch đang sửa.
-- Lịch mới/chỉnh sửa và mọi thông báo công khai; nội dung công khai có thể xem khi chưa đăng nhập. Lịch cũ riêng tư chưa chỉnh sửa vẫn giữ riêng tư.
-- Thành viên đã liên kết hồ sơ đăng ký trực tiếp, tự Đã xác nhận; chặn đăng ký trùng/quá sức chứa. Khách tiếp tục biểu mẫu xét duyệt để tránh lạm dụng.
-- Chỉ role leader (Ban Chủ nhiệm) xác nhận điểm danh; admin/manager/member không duyệt. QR điểm danh bị vô hiệu ở UI và DB; QR thiết bị giữ lại.
-- Realtime + fallback ~2–2,5 giây khi socket gián đoạn; kiểm tra 8 giây khi realtime hoạt động, không tải lại toàn bộ nếu không đổi. Giữ chính sách phiên 18h. 
-- Báo email đã tồn tại bằng tiếng Việt, hướng dẫn Sửa quyền.
-## Nâng cấp
-Đọc HUONG-DAN-NANG-CAP.md. Chạy SQL 18, 19, 20 theo thứ tự. Không chạy lại cài đặt đầu tiên. Deploy mã nguồn vào repo hiện tại theo SOP. Giữ khóa Vercel, không commit dữ liệu thật.
-`npm ci` → `npm run build` → dist. `npm test` chạy kiểm thử.
+# MCMS VIP PRO v11.0 — Public Showcase & Smart Collaboration
+
+Bản nâng cấp từ v10, triển khai trên dự án Supabase / Vercel đang dùng. Không tạo lại cơ sở dữ liệu. Xem **HUONG-DAN-NANG-CAP.md** và **RA-SOAT-v11.md**.
+
+- Trang khách: lịch công khai sắp tới, sản phẩm đã duyệt, thông báo, giới thiệu và đăng ký thành viên.
+- Lịch ngày/tuần: chỉ lịch chưa kết thúc; sắp theo thời gian; danh sách có lịch sử riêng.
+- Đăng ký bằng một nút; Chủ nhiệm được Admin chỉ định duy nhất mới có quyền điểm danh.
+- Chat: định dạng toàn tin, ghi chú, liên kết HTTPS, tệp ảnh/âm thanh/văn bản nhỏ có thời hạn 30 ngày; không video, tệp lớn qua Drive.
+- SQL 21 → 22 → 23; giữ nguyên dữ liệu hiện có và các biến môi trường Vercel.
+- npm ci; npm run build; npm test. Node >=20.
+
+Chưa chạy SQL trên cơ sở dữ liệu thật. Kiểm thử tự động và build cục bộ đã chạy; cần kiểm thử UAT sau khi cập nhật.

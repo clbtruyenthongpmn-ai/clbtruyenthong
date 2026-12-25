@@ -1,43 +1,44 @@
-# MCMS VIP PRO v10.0 – HƯỚNG DẪN NÂNG CẤP
-Dành cho hệ thống MCMS v9 đã có SQL 16. Phát hành 22/12/2026.
+# Hướng dẫn triển khai MCMS VIP PRO v11.0
 
-## 1. Sao lưu và rà soát quyền riêng tư
-**Quan trọng:** v10 đưa tất cả thông báo hiện có sang công khai, kể cả các thông báo nội bộ trước đây. Khách chưa đăng nhập có thể đọc chúng. Trước khi chạy SQL 18, rà soát và loại bỏ/biên tập nội dung riêng tư, số điện thoại, dữ liệu cá nhân hoặc thông tin không được phép công bố. Lịch cũ riêng tư không tự công khai khi hệ thống chỉ chuyển trạng thái Hoàn thành; khi tạo hoặc chỉnh sửa lịch, nội dung lịch sẽ công khai. Các hồ sơ thành viên, danh sách đăng ký, kinh phí, quyền và tin nhắn vẫn theo phân quyền cũ.
-- Tải bản sao JSON của MCMS và sao lưu database/Storage (JSON không bao gồm tất cả bảng phụ). Giữ deployment v9/revision Git.
-- Nên thử trên dự án staging đã loại bỏ thông tin nhạy cảm. Không chạy SQL reset/cài mới.
-- Quyền mới: chỉ tài khoản có role leader (Ban Chủ nhiệm) được duyệt điểm danh. Admin có quyền xem/quản lý hồ sơ đăng ký chưa điểm danh nhưng không duyệt điểm danh; nếu Admin đồng thời thuộc Ban Chủ nhiệm, sử dụng tài khoản role leader được cấp quyền hợp lệ. Không tắt kiểm tra quyền.
+Dành cho CLB Truyền thông Đoàn phường Mỹ Ngãi.
+
+## 1. Chuẩn bị
+- Sao lưu dữ liệu từ MCMS (Admin → Sao lưu) và nếu có quyền, backup database Supabase. Ghi lại commit GitHub đang chạy, giữ deployment Vercel cũ.
+- Xác nhận đúng Supabase project ref: eiurraqmyatowztcprcm; repository clbtruyenthongpmn-ai/clbtruyenthong; website quanlyclbtruyenthong.vercel.app.
+- Bản này cần đã chạy SQL 18 v10. Nếu còn v8 hoặc v9, chạy các SQL nâng cấp thiếu theo hướng dẫn lưu trữ; không chạy lại toàn bộ từ đầu. Không cần chạy SQL 19 cũ nếu Cron đã bật.
 
 ## 2. Cập nhật Supabase
-1. Mở đúng dự án MCMS → SQL Editor → New query.
-2. Copy toàn bộ supabase/18-UPGRADE-v10.sql → Run. Migration thêm các hàm, trigger và quyền; không xóa bản ghi nghiệp vụ. Chuyển lịch quá hạn đang mở sang Hoàn thành; công khai thông báo hiện có và giữ trạng thái đã đọc đúng fingerprint. QR điểm danh cũ bị chặn; QR thiết bị không đổi.
-3. SQL Editor → New query → chạy supabase/19-CRON-v10.sql. Cron tên mcms-v10-close-activities chạy mỗi phút ngay cả không ai mở web. Nếu lỗi pg_cron, bật Supabase Cron tại Integrations → Cron (hoặc extension pg_cron) rồi chạy lại SQL 19. Dừng nếu chưa thành công. Không chạy reset.
-4. New query → chạy supabase/20-KIEM-TRA-v10.sql. Dự kiến 11 kiểm tra true (10 dòng tập đầu + một dòng kiểm tra giờ Việt Nam). Nếu bất kỳ false hoặc lỗi nào, chưa triển khai production; gửi thông báo lỗi để xử lý.
-5. Kiểm tra Integrations → Cron, đảm bảo job hoạt động, xem lịch sử chạy thành công. Job chỉ tăng revision khi có lịch cần hoàn thành, không ghi thêm nếu không đổi.
-Tài liệu Cron: https://supabase.com/docs/guides/cron
+Mở SQL Editor → New query, dán nguyên nội dung từng file, Run theo thứ tự:
+1. **21-UPGRADE-v11.sql**: tạo bảng riêng cho cấu hình quyền và tệp chat, thay đổi quyền điểm danh; giữ hồ sơ hoạt động/công việc/kinh phí.
+2. **22-CRON-v11.sql**: chạy lịch đóng hoạt động mỗi phút và dọn tệp mỗi giờ (phút 15). Không cài lại pg_cron, không REVOKE CASCADE. Nếu chưa có Cron, bật tại Integrations → Cron; nếu báo lỗi 2BP01, không xóa quyền, kiểm tra Cron Integration hoặc liên hệ Supabase trước khi thử tiếp.
+3. **23-KIEM-TRA-v11.sql**: kiểm tra RPC, quyền, cron.active. chief_configured có thể false trước khi chỉ định.
+- Sau khi cron chạy, kiểm tra Integrations → Cron → Job runs. Tệp bị chặn tải đúng 30 ngày; nội dung nhị phân được thu dọn tối đa khoảng 1 giờ sau nếu job hoạt động. Tệp cũ v8 cũng bị xóa sau 30 ngày, kể cả các tệp đã quá hạn khi cập nhật. Sao lưu hoặc tải tệp cần giữ trước khi bật cron.
+- Xóa không đồng nghĩa dung lượng hóa đơn/đĩa vật lý giảm ngay (Postgres cần vacuum, backup có thể giữ lịch sử theo chính sách riêng).
 
-## 3. GitHub/Vercel
-- Giải nén MCMS-VIP-PRO-v10.0-SMART-SCHEDULE-Vercel.zip. Chép nội dung trực tiếp vào root repo MCMS hiện tại (api, lib, src, supabase, tests, public, branding, templates, scripts và package/build/vercel).
-- Không chép dist, node_modules, .env, dữ liệu sao lưu. Giữ các cấu hình riêng.
-- Commit lên nhánh thử nghiệm, push, kiểm tra deployment Preview trước khi merge production. Giữ SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY (server-only), VAPID_* và CRON_SECRET nếu đã dùng. Build npm run build; output dist.
-- Chờ Ready. Mở web/PWA khi có mạng và Ctrl+F5. Không cần xóa dữ liệu trình duyệt. Bản cũ không có nút nghiệp vụ mới; SQL 18 đã khóa điểm danh QR, do đó nên cập nhật frontend cùng đợt.
+## 3. Cập nhật mã nguồn
+Giải nén ZIP. Đưa toàn bộ các file mã nguồn ở gốc (không phải bọc thêm thư mục) vào repository GitHub hiện hữu, commit với tên v11.0. Không đưa .env thật, key bí mật hoặc dữ liệu backup lên repo.
+Giữ các biến môi trường SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY và các biến API server-side hiện hữu trong Vercel. Không thêm key mới. Vercel sẽ build tự động sau commit; nếu cần chọn Deployments → Redeploy. Khi build lỗi, gửi log đầy đủ.
+Trình duyệt tải lại Ctrl+F5. App PWA cập nhật service worker phiên bản mới. 
 
-## 4. Kiểm tra từng chức năng
-### Lịch
-- Thêm lịch ngày 25/12/2026, chọn giờ bắt đầu, quan sát ngày kết thúc tự theo ngày bắt đầu. Giờ kết thúc có thể chọn riêng. Đổi ngày kết thúc sang 26/12 rồi thay ngày bắt đầu: ngày kết thúc tùy chỉnh vẫn giữ. Khi sửa lịch có sẵn, ngày kết thúc không tự thay.
-- Lưu lịch: không có lựa chọn Công khai/Không; lịch mới & chỉnh sửa công khai. Mở cửa sổ ẩn danh kiểm tra lịch được phép xem.
-- Tạo lịch thử kết thúc sau vài phút, chờ qua thời gian kết thúc và tối đa khoảng một phút để Cron chạy. Lịch thành Hoàn thành; không tạo thông báo hàng loạt do chuyển trạng thái tự động. Lịch Đã hủy giữ nguyên. Việc tự hoàn thành lịch không tự duyệt điểm danh.
-### Đăng ký và điểm danh
-- Thành viên có hồ sơ hoạt động bấm Đăng ký tham gia một lần ở dashboard/lịch/chi tiết; trạng thái chuyển Đã xác nhận sau phản hồi máy chủ. Không tự điểm danh. Bấm lại không tạo bản ghi trùng; khi đủ sức chứa từ chối người mới.
-- Khách công khai vẫn có thể gửi biểu mẫu họ tên, số liên hệ; trạng thái Chờ duyệt. Ban Chủ nhiệm có thể duyệt điểm danh đăng ký xác nhận hoặc đăng ký cũ chờ duyệt nếu hoạt động đã bắt đầu, kể cả lịch Hoàn thành. Không duyệt lịch hủy hoặc chưa bắt đầu.
-- Thử role member, manager, admin: không có nút Duyệt điểm danh. Role leader có nút ở Đăng ký / điểm danh. Điểm danh tạo dấu thời gian và actor; lịch sử QR đã có giữ nguyên.
-- Mã QR điểm danh cũ không còn dùng được. Menu QR thiết bị chỉ nhận/trả thiết bị.
-### Thông báo
-- Tạo thông báo mới; mở cửa sổ ẩn danh xem nội dung. Thông báo lịch tạo/sửa cũng công khai. Mỗi tài khoản vẫn có trạng thái đã đọc/chưa đọc riêng.
-### Đồng bộ
-- Dùng hai tài khoản trên hai trình duyệt: thay đổi lịch, đăng ký và duyệt điểm danh, quan sát màn hình thiết bị còn lại. Realtime ưu tiên cập nhật ngay, dự phòng ~2–2,5 giây khi socket mất; kiểm tra an toàn ~8 giây nếu socket còn kết nối. Guest tự kiểm tra ~12 giây. Chat ~2 giây, dashboard trao đổi ~6 giây như v9.
-- Mất mạng 20–30 giây, kiểm tra dữ liệu đã tải vẫn hiện và đồng bộ lại khi có mạng. Không tự gửi lại thao tác ghi chưa xác nhận; kiểm tra trạng thái trước khi thao tác lại. Nếu đang nhập form hoặc quét QR thiết bị, cập nhật giao diện có thể được hoãn để bảo toàn thao tác.
-### Tài khoản trùng email
-- Email đã có sẽ được thông báo tiếng Việt và hướng dẫn Làm mới danh sách → Sửa quyền → Gắn hồ sơ thành viên. Không tự liên kết, không xóa hoặc đổi mật khẩu tài khoản cũ.
+## 4. Chỉ định Chủ nhiệm (bắt buộc)
+Đăng nhập Admin → Cài đặt → Quyền điểm danh → Chọn tài khoản Chủ nhiệm. Chọn đúng email của Chủ nhiệm (vai trò Admin hoặc Ban Chủ nhiệm đang hoạt động), xác nhận. Chỉ một tài khoản được chọn. Không tự suy đoán tên/email. Nếu không chỉ định, thao tác điểm danh bị khóa, kể cả Admin.
+Nếu thay người phụ trách, vào cùng mục để chọn tài khoản thay thế. Đổi vai trò hoặc khóa tài khoản đã chọn sẽ khiến quyền điểm danh mất hiệu lực.
+Chủ nhiệm vào Tham gia & điểm danh, chọn lịch đã bắt đầu, chọn Xác nhận từng người; có thể xử lý sau khi lịch kết thúc. Thành viên đăng ký một chạm tại lịch, xem trạng thái ở danh sách tham gia. Không dùng QR điểm danh; QR thiết bị vẫn còn.
 
-## 5. Nếu cần quay lại
-Rollback frontend về deployment v9 có thể khôi phục giao diện cũ, nhưng quy tắc bảo mật DB v10 vẫn giữ (QR điểm danh vẫn chặn). Không tự xóa trigger hay phục hồi toàn bộ DB vì có thể mất dữ liệu mới. Nếu cần thay đổi chính sách, yêu cầu bản migration rollback phù hợp sau khi đối chiếu dữ liệu. Thông báo đã công khai có thể đã được người ngoài đọc; không thể bảo đảm thu hồi thông tin đã công bố.
+## 5. Lịch và trang khách
+Tuần có thanh 7 ngày, chỉ hiển thị những ngày có hoạt động chưa kết thúc; bấm ngày để xem riêng. Lịch đã qua hoặc hủy không xuất hiện ở Ngày/Tuần; mục Danh sách có lịch sử riêng. Tháng vẫn giữ lịch sử để đối chiếu. Lịch đang diễn ra xuất hiện trước các lịch tương lai, theo thời gian bắt đầu. Dữ liệu cũ không bị xóa.
+Trang khách hiển thị dữ liệu công khai hiện hữu, không tạo số liệu giả, không đưa tài chính/nhân sự nội bộ ra ngoài. Đăng ký tham gia trong giao diện mới dành cho tài khoản đăng nhập; đăng ký thành viên vẫn có trên trang khách.
+
+## 6. Chat và bộ nhớ
+- Gửi tin nhắn văn bản tối đa 2.000 ký tự, ghi chú 500 ký tự, màu và định dạng toàn tin (đậm/nghiêng/gạch chân). HTTPS link bấm được, không tự tải nội dung liên kết.
+- Mỗi tin một tệp: JPG/JPEG/PNG/WebP ≤ 1 MiB; MP3/WAV/OGG/M4A ≤ 2 MiB; PDF/DOCX/TXT UTF-8 ≤ 512 KiB. Không hỗ trợ video/zip/exe. Bấm Tải tệp để lưu về thiết bị; không thu âm trực tiếp.
+- Kho mới 30 MiB cho toàn CLB, kho tài liệu cũ v8 tối đa 10 MiB riêng. Tệp quá hạn không thể tải về, nội dung tự dọn qua Cron; tệp thu hồi bị xóa. Giữ tên tệp và thông báo hết hạn, tin nhắn văn bản thường và ghi chú để duy trì trao đổi; chỉ tệp văn bản đính kèm hết hạn. Nếu cần giữ tài liệu, lưu trên Drive trước khi hết hạn.
+- Không gửi tệp lớn: gửi liên kết Google Drive, cấp đúng quyền người nhận. Không đưa tài liệu nhạy cảm lên public Drive.
+
+## 7. Xác nhận sau deploy
+- Tạo tài khoản thử hoặc dùng tài khoản hiện hữu: Admin, Chủ nhiệm đã chỉ định, một Ban Chủ nhiệm khác, thành viên, khách. Kiểm tra phân quyền.
+- Lịch mẫu hôm nay/hôm qua/ngày mai, trong tuần, nhiều ngày; lịch hoàn thành và hủy, thứ tự giờ.
+- Đăng ký một lần bằng thành viên, thử bấm lại; Chủ nhiệm xác nhận sau khi bắt đầu. Ban Chủ nhiệm khác/Admin không được chỉ định phải không thể duyệt.
+- Gửi tệp mẫu nhỏ mỗi loại, chat nhóm/riêng, tải lại ở người nhận, thử tải ngoài cuộc trò chuyện (phải bị từ chối), thu hồi, kiểm tra job lịch sử.
+- Kiểm tra lỗi mạng, đăng nhập, mất kết nối, đồng bộ 2 thiết bị, không mất bản nháp.
+- Khuyến nghị chạy thử trên preview deployment trước khi áp dụng Production. Nếu cần quay lại trước khi bắt đầu dọn tệp, dừng job mcms-v11-expire-files và rollback deployment; không tự khôi phục bảng hoặc xóa dữ liệu theo các script cũ. Quyền Chủ nhiệm ở DB vẫn nghiêm ngặt.
